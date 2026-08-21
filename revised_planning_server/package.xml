@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>revised_planning_server</name>
+  <version>0.0.0</version>
+  <description>Revised Tesseract planning server based on the upstream 0.35.0 implementation.</description>
+
+  <maintainer email="root@todo.todo">root</maintainer>
+  <license>Apache-2.0</license>
+
+  <author email="levi.armstrong@swri.org">Levi Armstrong</author>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ros_industrial_cmake_boilerplate</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>tesseract_planning_instruction_msgs</depend>
+  <depend>tesseract_planning_profile_msgs</depend>
+  <depend>tesseract_planning_conversions</depend>
+  <depend>tesseract_monitoring</depend>
+  <depend>tesseract_msgs</depend>
+  <depend>tesseract</depend>
+  <depend>tesseract_planning</depend>
+  <depend>tesseract_rosutils</depend>
+  <depend>tf2_eigen</depend>
+  <depend>tf2_ros</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

@@ -1,0 +1,745 @@
+#include <tesseract_planning_conversions/profile_conversions.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+namespace tesseract_planning_conversions
+{
+namespace
+{
+namespace profile_msgs = tesseract_planning_profile_msgs::msg;
+
+void requireFinite(double value, const std::string& field)
+{
+  if (!std::isfinite(value))
+    throw std::invalid_argument(field + " must be finite");
+}
+
+template <typename Container>
+void requireFinite(const Container& values, const std::string& field)
+{
+  for (const double value : values)
+    requireFinite(value, field);
+}
+
+std::pair<std::string, std::string> normalizePair(const std::string& first,
+                                                  const std::string& second,
+                                                  const std::string& field)
+{
+  if (first.empty() || second.empty())
+    throw std::invalid_argument(field + " link names must not be empty");
+  if (first == second)
+    throw std::invalid_argument(field + " must contain two different link names");
+
+  // Tesseract collision-pair keys are unordered. Canonical ordering also lets
+  // the message converter detect reversed duplicates such as (A, B) and (B, A).
+  return (first < second) ? std::make_pair(first, second) : std::make_pair(second, first);
+}
+
+std::vector<double> toStdVector(const Eigen::VectorXd& values, const std::string& field)
+{
+  requireFinite(values, field);
+  std::vector<double> output(static_cast<std::size_t>(values.size()));
+  if (!output.empty())
+    std::copy_n(values.data(), values.size(), output.begin());
+  return output;
+}
+
+std::size_t getProfileRank(const tesseract::common::Profile& profile)
+{
+  // Use an explicit stable rank rather than typeid().hash_code(), whose value is
+  // not guaranteed to be reproducible between processes or platforms.
+  if (dynamic_cast<const tesseract::motion_planners::TrajOptDefaultMoveProfile*>(&profile) != nullptr)
+    return 0;
+  if (dynamic_cast<const tesseract::motion_planners::TrajOptDefaultCompositeProfile*>(&profile) != nullptr)
+    return 1;
+
+  throw std::invalid_argument("Unsupported profile type in ProfileDictionary");
+}
+
+Eigen::VectorXd toEigenVector(const std::vector<double>& values, const std::string& field)
+{
+  requireFinite(values, field);
+  Eigen::VectorXd output(static_cast<Eigen::Index>(values.size()));
+  std::copy(values.begin(), values.end(), output.data());
+  return output;
+}
+
+std::array<double, 6> toCartesianArray(const Eigen::VectorXd& values, const std::string& field)
+{
+  if (values.size() != 1 && values.size() != 6)
+    throw std::invalid_argument(field + " must contain one or six values");
+
+  requireFinite(values, field);
+  std::array<double, 6> output{};
+  if (values.size() == 1)
+  {
+    // Tesseract accepts a scalar shorthand; the fixed-size ROS field stores its
+    // equivalent expanded value for all six Cartesian dimensions.
+    output.fill(values[0]);
+  }
+  else
+  {
+    std::copy_n(values.data(), output.size(), output.begin());
+  }
+  return output;
+}
+
+Eigen::VectorXd toCartesianVector(const std::array<double, 6>& values, const std::string& field)
+{
+  requireFinite(values, field);
+  Eigen::VectorXd output(6);
+  std::copy(values.begin(), values.end(), output.data());
+  return output;
+}
+
+std::uint8_t toPairMarginOverride(tesseract::collision::CollisionMarginPairOverrideType value)
+{
+  switch (value)
+  {
+    case tesseract::collision::CollisionMarginPairOverrideType::NONE:
+      return profile_msgs::ContactManagerConfig::PAIR_MARGIN_NONE;
+    case tesseract::collision::CollisionMarginPairOverrideType::REPLACE:
+      return profile_msgs::ContactManagerConfig::PAIR_MARGIN_REPLACE;
+    case tesseract::collision::CollisionMarginPairOverrideType::MODIFY:
+      return profile_msgs::ContactManagerConfig::PAIR_MARGIN_MODIFY;
+  }
+  throw std::invalid_argument("Unsupported CollisionMarginPairOverrideType");
+}
+
+tesseract::collision::CollisionMarginPairOverrideType fromPairMarginOverride(std::uint8_t value)
+{
+  switch (value)
+  {
+    case profile_msgs::ContactManagerConfig::PAIR_MARGIN_NONE:
+      return tesseract::collision::CollisionMarginPairOverrideType::NONE;
+    case profile_msgs::ContactManagerConfig::PAIR_MARGIN_REPLACE:
+      return tesseract::collision::CollisionMarginPairOverrideType::REPLACE;
+    case profile_msgs::ContactManagerConfig::PAIR_MARGIN_MODIFY:
+      return tesseract::collision::CollisionMarginPairOverrideType::MODIFY;
+    default:
+      throw std::invalid_argument("Unknown pair_margin_override_type: " + std::to_string(value));
+  }
+}
+
+std::uint8_t toAcmOverride(tesseract::collision::ACMOverrideType value)
+{
+  switch (value)
+  {
+    case tesseract::collision::ACMOverrideType::NONE:
+      return profile_msgs::ContactManagerConfig::ACM_NONE;
+    case tesseract::collision::ACMOverrideType::ASSIGN:
+      return profile_msgs::ContactManagerConfig::ACM_ASSIGN;
+    case tesseract::collision::ACMOverrideType::AND:
+      return profile_msgs::ContactManagerConfig::ACM_AND;
+    case tesseract::collision::ACMOverrideType::OR:
+      return profile_msgs::ContactManagerConfig::ACM_OR;
+  }
+  throw std::invalid_argument("Unsupported ACMOverrideType");
+}
+
+tesseract::collision::ACMOverrideType fromAcmOverride(std::uint8_t value)
+{
+  switch (value)
+  {
+    case profile_msgs::ContactManagerConfig::ACM_NONE:
+      return tesseract::collision::ACMOverrideType::NONE;
+    case profile_msgs::ContactManagerConfig::ACM_ASSIGN:
+      return tesseract::collision::ACMOverrideType::ASSIGN;
+    case profile_msgs::ContactManagerConfig::ACM_AND:
+      return tesseract::collision::ACMOverrideType::AND;
+    case profile_msgs::ContactManagerConfig::ACM_OR:
+      return tesseract::collision::ACMOverrideType::OR;
+    default:
+      throw std::invalid_argument("Unknown acm_override_type: " + std::to_string(value));
+  }
+}
+
+std::uint8_t toContactTestType(tesseract::collision::ContactTestType value)
+{
+  switch (value)
+  {
+    case tesseract::collision::ContactTestType::FIRST:
+      return profile_msgs::ContactRequest::TEST_FIRST;
+    case tesseract::collision::ContactTestType::CLOSEST:
+      return profile_msgs::ContactRequest::TEST_CLOSEST;
+    case tesseract::collision::ContactTestType::ALL:
+      return profile_msgs::ContactRequest::TEST_ALL;
+    case tesseract::collision::ContactTestType::LIMITED:
+      return profile_msgs::ContactRequest::TEST_LIMITED;
+  }
+  throw std::invalid_argument("Unsupported ContactTestType");
+}
+
+tesseract::collision::ContactTestType fromContactTestType(std::uint8_t value)
+{
+  switch (value)
+  {
+    case profile_msgs::ContactRequest::TEST_FIRST:
+      return tesseract::collision::ContactTestType::FIRST;
+    case profile_msgs::ContactRequest::TEST_CLOSEST:
+      return tesseract::collision::ContactTestType::CLOSEST;
+    case profile_msgs::ContactRequest::TEST_ALL:
+      return tesseract::collision::ContactTestType::ALL;
+    case profile_msgs::ContactRequest::TEST_LIMITED:
+      return tesseract::collision::ContactTestType::LIMITED;
+    default:
+      throw std::invalid_argument("Unknown contact test_type: " + std::to_string(value));
+  }
+}
+
+std::uint8_t toEvaluatorType(tesseract::collision::CollisionEvaluatorType value)
+{
+  switch (value)
+  {
+    case tesseract::collision::CollisionEvaluatorType::NONE:
+      return profile_msgs::CollisionCheckConfig::EVALUATOR_NONE;
+    case tesseract::collision::CollisionEvaluatorType::DISCRETE:
+      return profile_msgs::CollisionCheckConfig::EVALUATOR_DISCRETE;
+    case tesseract::collision::CollisionEvaluatorType::LVS_DISCRETE:
+      return profile_msgs::CollisionCheckConfig::EVALUATOR_LVS_DISCRETE;
+    case tesseract::collision::CollisionEvaluatorType::CONTINUOUS:
+      return profile_msgs::CollisionCheckConfig::EVALUATOR_CONTINUOUS;
+    case tesseract::collision::CollisionEvaluatorType::LVS_CONTINUOUS:
+      return profile_msgs::CollisionCheckConfig::EVALUATOR_LVS_CONTINUOUS;
+  }
+  throw std::invalid_argument("Unsupported CollisionEvaluatorType");
+}
+
+tesseract::collision::CollisionEvaluatorType fromEvaluatorType(std::uint8_t value)
+{
+  switch (value)
+  {
+    case profile_msgs::CollisionCheckConfig::EVALUATOR_NONE:
+      return tesseract::collision::CollisionEvaluatorType::NONE;
+    case profile_msgs::CollisionCheckConfig::EVALUATOR_DISCRETE:
+      return tesseract::collision::CollisionEvaluatorType::DISCRETE;
+    case profile_msgs::CollisionCheckConfig::EVALUATOR_LVS_DISCRETE:
+      return tesseract::collision::CollisionEvaluatorType::LVS_DISCRETE;
+    case profile_msgs::CollisionCheckConfig::EVALUATOR_CONTINUOUS:
+      return tesseract::collision::CollisionEvaluatorType::CONTINUOUS;
+    case profile_msgs::CollisionCheckConfig::EVALUATOR_LVS_CONTINUOUS:
+      return tesseract::collision::CollisionEvaluatorType::LVS_CONTINUOUS;
+    default:
+      throw std::invalid_argument("Unknown evaluator_type: " + std::to_string(value));
+  }
+}
+
+std::uint8_t toProgramType(tesseract::collision::CollisionCheckProgramType value)
+{
+  switch (value)
+  {
+    case tesseract::collision::CollisionCheckProgramType::ALL:
+      return profile_msgs::CollisionCheckConfig::PROGRAM_ALL;
+    case tesseract::collision::CollisionCheckProgramType::ALL_EXCEPT_START:
+      return profile_msgs::CollisionCheckConfig::PROGRAM_ALL_EXCEPT_START;
+    case tesseract::collision::CollisionCheckProgramType::ALL_EXCEPT_END:
+      return profile_msgs::CollisionCheckConfig::PROGRAM_ALL_EXCEPT_END;
+    case tesseract::collision::CollisionCheckProgramType::START_ONLY:
+      return profile_msgs::CollisionCheckConfig::PROGRAM_START_ONLY;
+    case tesseract::collision::CollisionCheckProgramType::END_ONLY:
+      return profile_msgs::CollisionCheckConfig::PROGRAM_END_ONLY;
+    case tesseract::collision::CollisionCheckProgramType::INTERMEDIATE_ONLY:
+      return profile_msgs::CollisionCheckConfig::PROGRAM_INTERMEDIATE_ONLY;
+  }
+  throw std::invalid_argument("Unsupported CollisionCheckProgramType");
+}
+
+tesseract::collision::CollisionCheckProgramType fromProgramType(std::uint8_t value)
+{
+  switch (value)
+  {
+    case profile_msgs::CollisionCheckConfig::PROGRAM_ALL:
+      return tesseract::collision::CollisionCheckProgramType::ALL;
+    case profile_msgs::CollisionCheckConfig::PROGRAM_ALL_EXCEPT_START:
+      return tesseract::collision::CollisionCheckProgramType::ALL_EXCEPT_START;
+    case profile_msgs::CollisionCheckConfig::PROGRAM_ALL_EXCEPT_END:
+      return tesseract::collision::CollisionCheckProgramType::ALL_EXCEPT_END;
+    case profile_msgs::CollisionCheckConfig::PROGRAM_START_ONLY:
+      return tesseract::collision::CollisionCheckProgramType::START_ONLY;
+    case profile_msgs::CollisionCheckConfig::PROGRAM_END_ONLY:
+      return tesseract::collision::CollisionCheckProgramType::END_ONLY;
+    case profile_msgs::CollisionCheckConfig::PROGRAM_INTERMEDIATE_ONLY:
+      return tesseract::collision::CollisionCheckProgramType::INTERMEDIATE_ONLY;
+    default:
+      throw std::invalid_argument("Unknown check_program_mode: " + std::to_string(value));
+  }
+}
+
+std::uint8_t toExitType(tesseract::collision::CollisionCheckExitType value)
+{
+  switch (value)
+  {
+    case tesseract::collision::CollisionCheckExitType::FIRST:
+      return profile_msgs::CollisionCheckConfig::EXIT_FIRST;
+    case tesseract::collision::CollisionCheckExitType::ONE_PER_STEP:
+      return profile_msgs::CollisionCheckConfig::EXIT_ONE_PER_STEP;
+    case tesseract::collision::CollisionCheckExitType::ALL:
+      return profile_msgs::CollisionCheckConfig::EXIT_ALL;
+  }
+  throw std::invalid_argument("Unsupported CollisionCheckExitType");
+}
+
+tesseract::collision::CollisionCheckExitType fromExitType(std::uint8_t value)
+{
+  switch (value)
+  {
+    case profile_msgs::CollisionCheckConfig::EXIT_FIRST:
+      return tesseract::collision::CollisionCheckExitType::FIRST;
+    case profile_msgs::CollisionCheckConfig::EXIT_ONE_PER_STEP:
+      return tesseract::collision::CollisionCheckExitType::ONE_PER_STEP;
+    case profile_msgs::CollisionCheckConfig::EXIT_ALL:
+      return tesseract::collision::CollisionCheckExitType::ALL;
+    default:
+      throw std::invalid_argument("Unknown exit_condition: " + std::to_string(value));
+  }
+}
+}  // namespace
+
+profile_msgs::TrajOptCartesianWaypointConfig
+toMsg(const tesseract::motion_planners::TrajOptCartesianWaypointConfig& config)
+{
+  profile_msgs::TrajOptCartesianWaypointConfig msg;
+  msg.enabled = config.enabled;
+  msg.use_tolerance_override = config.use_tolerance_override;
+  msg.lower_tolerance = toCartesianArray(config.lower_tolerance, "cartesian lower_tolerance");
+  msg.upper_tolerance = toCartesianArray(config.upper_tolerance, "cartesian upper_tolerance");
+  msg.coeff = toCartesianArray(config.coeff, "cartesian coeff");
+  return msg;
+}
+
+tesseract::motion_planners::TrajOptCartesianWaypointConfig
+fromMsg(const profile_msgs::TrajOptCartesianWaypointConfig& msg)
+{
+  tesseract::motion_planners::TrajOptCartesianWaypointConfig config;
+  config.enabled = msg.enabled;
+  config.use_tolerance_override = msg.use_tolerance_override;
+  config.lower_tolerance = toCartesianVector(msg.lower_tolerance, "cartesian lower_tolerance");
+  config.upper_tolerance = toCartesianVector(msg.upper_tolerance, "cartesian upper_tolerance");
+  config.coeff = toCartesianVector(msg.coeff, "cartesian coeff");
+  return config;
+}
+
+profile_msgs::TrajOptJointWaypointConfig
+toMsg(const tesseract::motion_planners::TrajOptJointWaypointConfig& config)
+{
+  profile_msgs::TrajOptJointWaypointConfig msg;
+  msg.enabled = config.enabled;
+  msg.use_tolerance_override = config.use_tolerance_override;
+  msg.lower_tolerance = toStdVector(config.lower_tolerance, "joint lower_tolerance");
+  msg.upper_tolerance = toStdVector(config.upper_tolerance, "joint upper_tolerance");
+  msg.coeff = toStdVector(config.coeff, "joint coeff");
+  return msg;
+}
+
+tesseract::motion_planners::TrajOptJointWaypointConfig
+fromMsg(const profile_msgs::TrajOptJointWaypointConfig& msg)
+{
+  tesseract::motion_planners::TrajOptJointWaypointConfig config;
+  config.enabled = msg.enabled;
+  config.use_tolerance_override = msg.use_tolerance_override;
+  config.lower_tolerance = toEigenVector(msg.lower_tolerance, "joint lower_tolerance");
+  config.upper_tolerance = toEigenVector(msg.upper_tolerance, "joint upper_tolerance");
+  config.coeff = toEigenVector(msg.coeff, "joint coeff");
+  return config;
+}
+
+profile_msgs::CollisionCoeffData toMsg(const trajopt_common::CollisionCoeffData& config)
+{
+  profile_msgs::CollisionCoeffData msg;
+  msg.default_coefficient = config.getDefaultCollisionCoeff();
+  requireFinite(msg.default_coefficient, "default collision coefficient");
+
+  for (const auto& [pair, coefficient] : config.getCollisionCoeffPairData())
+  {
+    requireFinite(coefficient, "pair collision coefficient");
+    profile_msgs::CollisionCoefficientPair pair_msg;
+    pair_msg.first_link = pair.first;
+    pair_msg.second_link = pair.second;
+    pair_msg.coefficient = coefficient;
+    msg.pair_coefficients.push_back(std::move(pair_msg));
+  }
+
+  std::sort(msg.pair_coefficients.begin(),
+            msg.pair_coefficients.end(),
+            [](const auto& lhs, const auto& rhs) {
+              return std::tie(lhs.first_link, lhs.second_link) < std::tie(rhs.first_link, rhs.second_link);
+            });
+  return msg;
+}
+
+trajopt_common::CollisionCoeffData fromMsg(const profile_msgs::CollisionCoeffData& msg)
+{
+  requireFinite(msg.default_coefficient, "default collision coefficient");
+  trajopt_common::CollisionCoeffData config(msg.default_coefficient);
+  std::set<std::pair<std::string, std::string>> seen;
+
+  for (const auto& pair_msg : msg.pair_coefficients)
+  {
+    const auto pair = normalizePair(pair_msg.first_link, pair_msg.second_link, "collision coefficient pair");
+    if (!seen.insert(pair).second)
+      throw std::invalid_argument("Duplicate collision coefficient pair: " + pair.first + ", " + pair.second);
+    requireFinite(pair_msg.coefficient, "pair collision coefficient");
+    config.setCollisionCoeff(pair.first, pair.second, pair_msg.coefficient);
+  }
+  return config;
+}
+
+profile_msgs::ContactManagerConfig toMsg(const tesseract::collision::ContactManagerConfig& config)
+{
+  config.validate();
+  profile_msgs::ContactManagerConfig msg;
+
+  // The bounded sequence preserves optional semantics: [] means no override,
+  // whereas [0.0] explicitly overrides the default margin with zero.
+  if (config.default_margin.has_value())
+  {
+    requireFinite(config.default_margin.value(), "default collision margin");
+    msg.default_margin.push_back(config.default_margin.value());
+  }
+
+  msg.pair_margin_override_type = toPairMarginOverride(config.pair_margin_override_type);
+  for (const auto& [pair, margin] : config.pair_margin_data.getCollisionMargins())
+  {
+    requireFinite(margin, "pair collision margin");
+    profile_msgs::CollisionMarginPair pair_msg;
+    pair_msg.first_link = pair.first;
+    pair_msg.second_link = pair.second;
+    pair_msg.margin = margin;
+    msg.pair_margins.push_back(std::move(pair_msg));
+  }
+  std::sort(msg.pair_margins.begin(), msg.pair_margins.end(), [](const auto& lhs, const auto& rhs) {
+    return std::tie(lhs.first_link, lhs.second_link) < std::tie(rhs.first_link, rhs.second_link);
+  });
+
+  msg.acm_override_type = toAcmOverride(config.acm_override_type);
+  for (const auto& [pair, reason] : config.acm.getAllAllowedCollisions())
+  {
+    profile_msgs::AllowedCollisionEntry entry;
+    entry.first_link = pair.first;
+    entry.second_link = pair.second;
+    entry.reason = reason;
+    msg.allowed_collisions.push_back(std::move(entry));
+  }
+  std::sort(msg.allowed_collisions.begin(), msg.allowed_collisions.end(), [](const auto& lhs, const auto& rhs) {
+    return std::tie(lhs.first_link, lhs.second_link) < std::tie(rhs.first_link, rhs.second_link);
+  });
+
+  for (const auto& [object_name, enabled] : config.modify_object_enabled)
+  {
+    profile_msgs::ObjectEnabledEntry entry;
+    entry.object_name = object_name;
+    entry.enabled = enabled;
+    msg.object_enabled.push_back(std::move(entry));
+  }
+  std::sort(msg.object_enabled.begin(), msg.object_enabled.end(), [](const auto& lhs, const auto& rhs) {
+    return lhs.object_name < rhs.object_name;
+  });
+  return msg;
+}
+
+tesseract::collision::ContactManagerConfig fromMsg(const profile_msgs::ContactManagerConfig& msg)
+{
+  if (msg.default_margin.size() > 1)
+    throw std::invalid_argument("default_margin must contain at most one value");
+
+  tesseract::collision::ContactManagerConfig config;
+  if (!msg.default_margin.empty())
+  {
+    requireFinite(msg.default_margin.front(), "default collision margin");
+    config.default_margin = msg.default_margin.front();
+  }
+
+  config.pair_margin_override_type = fromPairMarginOverride(msg.pair_margin_override_type);
+  std::set<std::pair<std::string, std::string>> seen_margins;
+  for (const auto& pair_msg : msg.pair_margins)
+  {
+    const auto pair = normalizePair(pair_msg.first_link, pair_msg.second_link, "collision margin pair");
+    if (!seen_margins.insert(pair).second)
+      throw std::invalid_argument("Duplicate collision margin pair: " + pair.first + ", " + pair.second);
+    requireFinite(pair_msg.margin, "pair collision margin");
+    config.pair_margin_data.setCollisionMargin(pair.first, pair.second, pair_msg.margin);
+  }
+
+  config.acm_override_type = fromAcmOverride(msg.acm_override_type);
+  std::set<std::pair<std::string, std::string>> seen_allowed;
+  for (const auto& entry : msg.allowed_collisions)
+  {
+    const auto pair = normalizePair(entry.first_link, entry.second_link, "allowed collision pair");
+    if (!seen_allowed.insert(pair).second)
+      throw std::invalid_argument("Duplicate allowed collision pair: " + pair.first + ", " + pair.second);
+    config.acm.addAllowedCollision(pair.first, pair.second, entry.reason);
+  }
+
+  for (const auto& entry : msg.object_enabled)
+  {
+    if (entry.object_name.empty())
+      throw std::invalid_argument("Collision object name must not be empty");
+    if (!config.modify_object_enabled.emplace(entry.object_name, entry.enabled).second)
+      throw std::invalid_argument("Duplicate collision object entry: " + entry.object_name);
+  }
+
+  config.validate();
+  return config;
+}
+
+profile_msgs::ContactRequest toMsg(const tesseract::collision::ContactRequest& request)
+{
+  // Function objects are process-local executable state and have no portable
+  // ROS message representation; validators must remain server-side.
+  if (request.is_valid != nullptr)
+    throw std::invalid_argument("ContactResultValidator callbacks cannot be represented in ROS messages");
+  if (request.contact_limit < 0)
+    throw std::invalid_argument("contact_limit must not be negative");
+  if (request.type == tesseract::collision::ContactTestType::LIMITED && request.contact_limit <= 0)
+    throw std::invalid_argument("contact_limit must be positive for ContactTestType::LIMITED");
+
+  profile_msgs::ContactRequest msg;
+  msg.test_type = toContactTestType(request.type);
+  msg.calculate_penetration = request.calculate_penetration;
+  msg.calculate_distance = request.calculate_distance;
+  msg.contact_limit = request.contact_limit;
+  return msg;
+}
+
+tesseract::collision::ContactRequest fromMsg(const profile_msgs::ContactRequest& msg)
+{
+  if (msg.contact_limit < 0)
+    throw std::invalid_argument("contact_limit must not be negative");
+
+  tesseract::collision::ContactRequest request(fromContactTestType(msg.test_type));
+  if (request.type == tesseract::collision::ContactTestType::LIMITED && msg.contact_limit <= 0)
+    throw std::invalid_argument("contact_limit must be positive for TEST_LIMITED");
+  request.calculate_penetration = msg.calculate_penetration;
+  request.calculate_distance = msg.calculate_distance;
+  request.contact_limit = static_cast<long>(msg.contact_limit);
+  request.is_valid = nullptr;
+  return request;
+}
+
+profile_msgs::CollisionCheckConfig toMsg(const tesseract::collision::CollisionCheckConfig& config)
+{
+  requireFinite(config.longest_valid_segment_length, "longest_valid_segment_length");
+  if (config.longest_valid_segment_length <= 0)
+    throw std::invalid_argument("longest_valid_segment_length must be positive");
+
+  profile_msgs::CollisionCheckConfig msg;
+  msg.contact_request = toMsg(config.contact_request);
+  msg.evaluator_type = toEvaluatorType(config.type);
+  msg.longest_valid_segment_length = config.longest_valid_segment_length;
+  msg.check_program_mode = toProgramType(config.check_program_mode);
+  msg.exit_condition = toExitType(config.exit_condition);
+  return msg;
+}
+
+tesseract::collision::CollisionCheckConfig fromMsg(const profile_msgs::CollisionCheckConfig& msg)
+{
+  requireFinite(msg.longest_valid_segment_length, "longest_valid_segment_length");
+  if (msg.longest_valid_segment_length <= 0)
+    throw std::invalid_argument("longest_valid_segment_length must be positive");
+
+  tesseract::collision::CollisionCheckConfig config;
+  config.contact_request = fromMsg(msg.contact_request);
+  config.type = fromEvaluatorType(msg.evaluator_type);
+  config.longest_valid_segment_length = msg.longest_valid_segment_length;
+  config.check_program_mode = fromProgramType(msg.check_program_mode);
+  config.exit_condition = fromExitType(msg.exit_condition);
+  return config;
+}
+
+profile_msgs::TrajOptCollisionConfig toMsg(const trajopt_common::TrajOptCollisionConfig& config)
+{
+  requireFinite(config.collision_margin_buffer, "collision_margin_buffer");
+  if (config.collision_margin_buffer < 0)
+    throw std::invalid_argument("collision_margin_buffer must not be negative");
+  if (config.max_num_cnt <= 0)
+    throw std::invalid_argument("max_num_cnt must be positive");
+
+  profile_msgs::TrajOptCollisionConfig msg;
+  msg.enabled = config.enabled;
+  msg.contact_manager_config = toMsg(config.contact_manager_config);
+  msg.collision_check_config = toMsg(config.collision_check_config);
+  msg.collision_coeff_data = toMsg(config.collision_coeff_data);
+  msg.collision_margin_buffer = config.collision_margin_buffer;
+  msg.max_num_cnt = config.max_num_cnt;
+  return msg;
+}
+
+trajopt_common::TrajOptCollisionConfig fromMsg(const profile_msgs::TrajOptCollisionConfig& msg)
+{
+  requireFinite(msg.collision_margin_buffer, "collision_margin_buffer");
+  if (msg.collision_margin_buffer < 0)
+    throw std::invalid_argument("collision_margin_buffer must not be negative");
+  if (msg.max_num_cnt <= 0)
+    throw std::invalid_argument("max_num_cnt must be positive");
+
+  trajopt_common::TrajOptCollisionConfig config;
+  config.enabled = msg.enabled;
+  config.contact_manager_config = fromMsg(msg.contact_manager_config);
+  config.collision_check_config = fromMsg(msg.collision_check_config);
+  config.collision_coeff_data = fromMsg(msg.collision_coeff_data);
+  config.collision_margin_buffer = msg.collision_margin_buffer;
+  config.max_num_cnt = msg.max_num_cnt;
+  return config;
+}
+
+profile_msgs::TrajOptDefaultMoveProfile
+toMsg(const tesseract::motion_planners::TrajOptDefaultMoveProfile& profile)
+{
+  profile_msgs::TrajOptDefaultMoveProfile msg;
+  msg.cartesian_cost_config = toMsg(profile.cartesian_cost_config);
+  msg.cartesian_constraint_config = toMsg(profile.cartesian_constraint_config);
+  msg.joint_cost_config = toMsg(profile.joint_cost_config);
+  msg.joint_constraint_config = toMsg(profile.joint_constraint_config);
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::TrajOptDefaultMoveProfile>
+fromMsg(const profile_msgs::TrajOptDefaultMoveProfile& msg)
+{
+  auto profile = std::make_shared<tesseract::motion_planners::TrajOptDefaultMoveProfile>();
+  profile->cartesian_cost_config = fromMsg(msg.cartesian_cost_config);
+  profile->cartesian_constraint_config = fromMsg(msg.cartesian_constraint_config);
+  profile->joint_cost_config = fromMsg(msg.joint_cost_config);
+  profile->joint_constraint_config = fromMsg(msg.joint_constraint_config);
+  return profile;
+}
+
+profile_msgs::TrajOptDefaultCompositeProfile
+toMsg(const tesseract::motion_planners::TrajOptDefaultCompositeProfile& profile)
+{
+  profile_msgs::TrajOptDefaultCompositeProfile msg;
+  msg.collision_cost_config = toMsg(profile.collision_cost_config);
+  msg.collision_constraint_config = toMsg(profile.collision_constraint_config);
+  msg.smooth_velocities = profile.smooth_velocities;
+  msg.velocity_coeff = toStdVector(profile.velocity_coeff, "velocity_coeff");
+  msg.smooth_accelerations = profile.smooth_accelerations;
+  msg.acceleration_coeff = toStdVector(profile.acceleration_coeff, "acceleration_coeff");
+  msg.smooth_jerks = profile.smooth_jerks;
+  msg.jerk_coeff = toStdVector(profile.jerk_coeff, "jerk_coeff");
+  msg.avoid_singularity = profile.avoid_singularity;
+  requireFinite(profile.avoid_singularity_coeff, "avoid_singularity_coeff");
+  msg.avoid_singularity_coeff = profile.avoid_singularity_coeff;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::TrajOptDefaultCompositeProfile>
+fromMsg(const profile_msgs::TrajOptDefaultCompositeProfile& msg)
+{
+  requireFinite(msg.avoid_singularity_coeff, "avoid_singularity_coeff");
+  auto profile = std::make_shared<tesseract::motion_planners::TrajOptDefaultCompositeProfile>();
+  profile->collision_cost_config = fromMsg(msg.collision_cost_config);
+  profile->collision_constraint_config = fromMsg(msg.collision_constraint_config);
+  profile->smooth_velocities = msg.smooth_velocities;
+  profile->velocity_coeff = toEigenVector(msg.velocity_coeff, "velocity_coeff");
+  profile->smooth_accelerations = msg.smooth_accelerations;
+  profile->acceleration_coeff = toEigenVector(msg.acceleration_coeff, "acceleration_coeff");
+  profile->smooth_jerks = msg.smooth_jerks;
+  profile->jerk_coeff = toEigenVector(msg.jerk_coeff, "jerk_coeff");
+  profile->avoid_singularity = msg.avoid_singularity;
+  profile->avoid_singularity_coeff = msg.avoid_singularity_coeff;
+  return profile;
+}
+
+profile_msgs::ProfilePoly toMsg(const tesseract::common::Profile& profile)
+{
+  profile_msgs::ProfilePoly msg;
+  if (const auto* move_profile =
+          dynamic_cast<const tesseract::motion_planners::TrajOptDefaultMoveProfile*>(&profile))
+  {
+    msg.trajopt_default_move.push_back(toMsg(*move_profile));
+    return msg;
+  }
+  if (const auto* composite_profile =
+          dynamic_cast<const tesseract::motion_planners::TrajOptDefaultCompositeProfile*>(&profile))
+  {
+    msg.trajopt_default_composite.push_back(toMsg(*composite_profile));
+    return msg;
+  }
+  throw std::invalid_argument("Unsupported concrete Tesseract profile type");
+}
+
+tesseract::common::Profile::ConstPtr fromMsg(const profile_msgs::ProfilePoly& msg)
+{
+  const std::size_t alternatives = msg.trajopt_default_move.size() + msg.trajopt_default_composite.size();
+  if (alternatives != 1)
+    throw std::invalid_argument("ProfilePoly must contain exactly one profile alternative");
+
+  if (!msg.trajopt_default_move.empty())
+    return fromMsg(msg.trajopt_default_move.front());
+  return fromMsg(msg.trajopt_default_composite.front());
+}
+
+profile_msgs::ProfileDictionary toMsg(const tesseract::common::ProfileDictionary& profiles)
+{
+  struct Item
+  {
+    std::string profile_namespace;
+    std::size_t profile_rank;
+    std::string profile_name;
+    tesseract::common::Profile::ConstPtr profile;
+  };
+
+  std::vector<Item> items;
+  for (const auto& [profile_namespace, keyed_profiles] : profiles.getAllProfileEntries())
+  {
+    for (const auto& [profile_key, named_profiles] : keyed_profiles)
+    {
+      for (const auto& [profile_name, profile] : named_profiles)
+      {
+        if (profile == nullptr)
+          throw std::invalid_argument("ProfileDictionary contains a null profile");
+        items.push_back({ profile_namespace, getProfileRank(*profile), profile_name, profile });
+      }
+    }
+  }
+
+  // ProfileDictionary is backed by unordered containers. Sorting produces a
+  // reproducible wire representation without depending on implementation hashes.
+  std::sort(items.begin(), items.end(), [](const Item& lhs, const Item& rhs) {
+    return std::tie(lhs.profile_namespace, lhs.profile_rank, lhs.profile_name) <
+           std::tie(rhs.profile_namespace, rhs.profile_rank, rhs.profile_name);
+  });
+
+  profile_msgs::ProfileDictionary msg;
+  for (const Item& item : items)
+  {
+    profile_msgs::ProfileEntry entry;
+    entry.profile_namespace = item.profile_namespace;
+    entry.profile_name = item.profile_name;
+    entry.profile = toMsg(*item.profile);
+    msg.entries.push_back(std::move(entry));
+  }
+  return msg;
+}
+
+tesseract::common::ProfileDictionary fromMsg(const profile_msgs::ProfileDictionary& msg)
+{
+  tesseract::common::ProfileDictionary profiles;
+  std::set<std::tuple<std::string, std::size_t, std::string>> seen;
+
+  for (const auto& entry : msg.entries)
+  {
+    if (entry.profile_namespace.empty())
+      throw std::invalid_argument("Profile namespace must not be empty");
+    if (entry.profile_name.empty())
+      throw std::invalid_argument("Profile name must not be empty");
+
+    const tesseract::common::Profile::ConstPtr profile = fromMsg(entry.profile);
+    const auto key = std::make_tuple(entry.profile_namespace, profile->getKey(), entry.profile_name);
+    if (!seen.insert(key).second)
+      throw std::invalid_argument("Duplicate profile dictionary entry: " + entry.profile_namespace + "/" +
+                                  entry.profile_name);
+    profiles.addProfile(entry.profile_namespace, entry.profile_name, profile);
+  }
+  return profiles;
+}
+}  // namespace tesseract_planning_conversions
