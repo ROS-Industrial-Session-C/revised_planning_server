@@ -30,6 +30,8 @@ find_package(
 )
 find_package(tesseract_monitoring REQUIRED)
 find_package(tesseract_msgs REQUIRED)
+find_package(tesseract_planning_conversions REQUIRED)
+find_package(tesseract_planning_instruction_msgs REQUIRED)
 find_package(tesseract_rosutils REQUIRED)
 
 tesseract_variables()
@@ -54,10 +56,12 @@ target_link_libraries(${PROJECT_NAME}
     tesseract::time_parameterization
     tesseract::time_parameterization_isp
     ${tesseract_msgs_TARGETS}
+    ${tesseract_planning_instruction_msgs_TARGETS}
     tesseract_monitoring::tesseract_monitoring_environment
     tesseract_rosutils::tesseract_rosutils
   PRIVATE
     ${tf2_eigen_TARGETS}
+    tesseract_planning_conversions
 )
 target_compile_options(${PROJECT_NAME} PRIVATE ${TESSERACT_COMPILE_OPTIONS})
 target_clang_tidy(
@@ -113,6 +117,7 @@ ament_export_dependencies(
   rclcpp
   tf2_ros
   tesseract_msgs
+  tesseract_planning_instruction_msgs
 )
 
 ament_package()

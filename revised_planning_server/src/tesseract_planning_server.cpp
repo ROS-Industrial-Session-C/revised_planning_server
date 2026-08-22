@@ -34,8 +34,13 @@ TESSERACT_COMMON_IGNORE_WARNINGS_PUSH
 #include <console_bridge/console.h>
 TESSERACT_COMMON_IGNORE_WARNINGS_POP
 
+#include <sstream>
+#include <thread>
+
 #include <revised_planning_server/tesseract_planning_server.h>
 
+#include <tesseract/command_language/composite_instruction.h>
+#include <tesseract/command_language/utils.h>
 #include <tesseract/motion_planners/descartes/profile/descartes_profile.h>
 #include <tesseract/motion_planners/trajopt/profile/trajopt_profile.h>
 #include <tesseract/motion_planners/trajopt_ifopt/profile/trajopt_ifopt_profile.h>
@@ -77,6 +82,8 @@ TESSERACT_COMMON_IGNORE_WARNINGS_POP
 #include <tesseract/task_composer/task_composer_plugin_factory.h>
 #include <tesseract/task_composer/task_composer_server.h>
 
+#include <tesseract_planning_conversions/instruction_conversions.hpp>
+
 using tesseract::command_language::InstructionPoly;
 using tesseract::common::Serialization;
 using tesseract::task_composer::TaskComposerDataStorage;
@@ -93,6 +100,8 @@ static const std::string DCC_DEFAULT_NAMESPACE = "DiscreteContactCheckTask";
 namespace revised_planning_server
 {
 const std::string TesseractPlanningServer::DEFAULT_GET_MOTION_PLAN_ACTION = "tesseract_get_motion_plan";
+const std::string TesseractPlanningServer::DEFAULT_GET_STRUCTURED_MOTION_PLAN_ACTION =
+    "tesseract_get_structured_motion_plan";
 
 TesseractPlanningServer::TesseractPlanningServer(rclcpp::Node::SharedPtr node,
                                                  const std::string& robot_description,
@@ -136,6 +145,13 @@ TesseractPlanningServer::TesseractPlanningServer(rclcpp::Node::SharedPtr node,
 
 void TesseractPlanningServer::ctor()
 {
+  structured_motion_plan_server_ = rclcpp_action::create_server<StructuredMotionPlan>(
+      node_,
+      DEFAULT_GET_STRUCTURED_MOTION_PLAN_ACTION,
+      std::bind(&TesseractPlanningServer::handleStructuredGoal, this, std::placeholders::_1, std::placeholders::_2),
+      std::bind(&TesseractPlanningServer::handleStructuredCancel, this, std::placeholders::_1),
+      std::bind(&TesseractPlanningServer::handleStructuredAccepted, this, std::placeholders::_1));
+
   loadDefaultPlannerProfiles();
   monitor_->environment().addFindTCPOffsetCallback(
       std::bind(&TesseractPlanningServer::tfFindTCPOffset, this, std::placeholders::_1));  // NOLINT
@@ -176,6 +192,197 @@ rclcpp_action::CancelResponse TesseractPlanningServer::handle_cancel(           
     const std::shared_ptr<rclcpp_action::ServerGoalHandle<tesseract_msgs::action::GetMotionPlan>>)  // NOLINT
 {
   return rclcpp_action::CancelResponse::ACCEPT;
+}
+
+rclcpp_action::GoalResponse
+TesseractPlanningServer::handleStructuredGoal(const rclcpp_action::GoalUUID&,  // NOLINT
+                                              std::shared_ptr<const StructuredMotionPlan::Goal>)
+{
+  return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
+}
+
+rclcpp_action::CancelResponse
+TesseractPlanningServer::handleStructuredCancel(const std::shared_ptr<StructuredGoalHandle>)  // NOLINT
+{
+  return rclcpp_action::CancelResponse::ACCEPT;
+}
+
+void TesseractPlanningServer::handleStructuredAccepted(const std::shared_ptr<StructuredGoalHandle> goal_handle)
+{
+  std::thread(&TesseractPlanningServer::onStructuredMotionPlanningCallback, this, goal_handle).detach();
+}
+
+void TesseractPlanningServer::onStructuredMotionPlanningCallback(
+    const std::shared_ptr<StructuredGoalHandle> goal_handle)
+{
+  RCLCPP_INFO(node_->get_logger(), "Tesseract Planning Server Received Structured Request!");
+
+  const auto goal = goal_handle->get_goal();
+  const auto& request = goal->request;
+  auto result = std::make_shared<StructuredMotionPlan::Result>();
+
+  const auto finish_with_failure = [&](const std::string& status) {
+    result->response.successful = false;
+    result->response.status_string = status;
+    RCLCPP_ERROR(node_->get_logger(), "%s", status.c_str());
+    if (goal_handle->is_canceling())
+      goal_handle->canceled(result);
+    else
+      goal_handle->succeed(result);
+  };
+
+  const auto publish_feedback = [&](const std::string& stage) {
+    auto feedback = std::make_shared<StructuredMotionPlan::Feedback>();
+    feedback->current_stage = stage;
+    goal_handle->publish_feedback(feedback);
+  };
+
+  publish_feedback(StructuredMotionPlan::Feedback::STAGE_VALIDATING);
+
+  if (goal_handle->is_canceling())
+  {
+    finish_with_failure("Structured planning request canceled during validation");
+    return;
+  }
+
+  const auto& environment_state = request.environment_state;
+  const bool has_environment_state =
+      !environment_state.id.empty() || environment_state.revision != 0 ||
+      !environment_state.joint_state.name.empty() || !environment_state.joint_state.position.empty() ||
+      !environment_state.joint_state.velocity.empty() || !environment_state.joint_state.effort.empty() ||
+      !environment_state.floating_joint_states.names.empty() ||
+      !environment_state.floating_joint_states.transforms.empty();
+  if (has_environment_state || !request.commands.empty())
+  {
+    finish_with_failure("Request-specific environment state and commands are not supported by the minimum structured "
+                        "request implementation");
+    return;
+  }
+
+  if (!request.profiles.entries.empty())
+  {
+    finish_with_failure(
+        "Request-specific profiles are not supported by the minimum structured request implementation");
+    return;
+  }
+
+  if (request.debug || request.save_io)
+  {
+    finish_with_failure("debug and save_io are not supported by the minimum structured request implementation");
+    return;
+  }
+
+  if (!planning_server_->hasTask(request.task_name))
+  {
+    std::ostringstream oss;
+    oss << "Requested task '" << request.task_name << "' is not supported!\n";
+    oss << "   Available Tasks:\n";
+    for (const auto& planner : planning_server_->getAvailableTasks())
+      oss << "      - " << planner << "\n";
+    finish_with_failure(oss.str());
+    return;
+  }
+
+  std::string executor_name = request.executor_name;
+  const std::vector<std::string> available_executors = planning_server_->getAvailableExecutors();
+  if (executor_name.empty() && !available_executors.empty())
+    executor_name = available_executors.front();
+
+  if (!planning_server_->hasExecutor(executor_name))
+  {
+    std::ostringstream oss;
+    oss << "Requested executor '" << executor_name << "' is not supported!\n";
+    oss << "   Available Executors:\n";
+    for (const auto& executor : available_executors)
+      oss << "      - " << executor << "\n";
+    finish_with_failure(oss.str());
+    return;
+  }
+
+  tesseract::common::AnyPoly planning_input;
+  try
+  {
+    planning_input = tesseract::common::AnyPoly(tesseract_planning_conversions::fromMsg(request.program));
+  }
+  catch (const std::exception& e)
+  {
+    finish_with_failure(std::string("Failed to convert structured planning program: ") + e.what());
+    return;
+  }
+
+  tesseract::environment::Environment::Ptr env = environment_cache_->getCachedEnvironment();
+  if (env == nullptr)
+  {
+    finish_with_failure("Failed to obtain a cached planning environment");
+    return;
+  }
+
+  const tesseract::scene_graph::SceneState initial_state = env->getState();
+  tesseract_rosutils::toMsg(result->response.initial_state, initial_state.joints);
+
+  auto data = std::make_unique<TaskComposerDataStorage>();
+  data->setData("planning_input", std::move(planning_input));
+  data->setData("environment", std::shared_ptr<const tesseract::environment::Environment>(std::move(env)));
+  data->setData("profiles", profiles_);
+
+  publish_feedback(StructuredMotionPlan::Feedback::STAGE_PLANNING);
+
+  tesseract::task_composer::TaskComposerFuture::UPtr plan_future;
+  try
+  {
+    plan_future = planning_server_->run(request.task_name, std::move(data), request.dotgraph, executor_name);
+    plan_future->wait();
+
+    if (request.dotgraph)
+      result->response.dotgraph = planning_server_->getTask(plan_future->context->name)
+                                      .getDotgraph(plan_future->context->task_infos->getInfoMap());
+
+    if (goal_handle->is_canceling())
+    {
+      plan_future->clear();
+      finish_with_failure("Structured planning request canceled while planning");
+      return;
+    }
+
+    if (!plan_future->context->isSuccessful())
+    {
+      plan_future->clear();
+      finish_with_failure("Task Composer task '" + request.task_name + "' failed");
+      return;
+    }
+
+    publish_feedback(StructuredMotionPlan::Feedback::STAGE_CONVERTING_RESULT);
+
+    const tesseract::task_composer::TaskComposerNode& task = planning_server_->getTask(plan_future->context->name);
+    tesseract::common::AnyPoly output =
+        plan_future->context->data_storage->getData(task.getOutputKeys().get("program"));
+    const auto& output_program = output.as<tesseract::command_language::CompositeInstruction>();
+    const tesseract::common::JointTrajectory trajectory =
+        tesseract::command_language::toJointTrajectory(output_program);
+    if (trajectory.empty())
+      throw std::runtime_error("Task Composer returned an empty trajectory");
+
+    result->response.trajectory = tesseract_rosutils::toMsg(trajectory, initial_state);
+    result->response.successful = true;
+    result->response.status_string = "Planning completed successfully";
+    plan_future->clear();
+  }
+  catch (const std::exception& e)
+  {
+    if (plan_future != nullptr)
+      plan_future->clear();
+    finish_with_failure(std::string("Structured planning failed: ") + e.what());
+    return;
+  }
+
+  if (goal_handle->is_canceling())
+  {
+    finish_with_failure("Structured planning request canceled while converting the result");
+    return;
+  }
+
+  RCLCPP_INFO(node_->get_logger(), "Tesseract Planning Server Finished Structured Request!");
+  goal_handle->succeed(result);
 }
 
 void TesseractPlanningServer::onMotionPlanningCallback(

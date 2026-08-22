@@ -34,6 +34,7 @@ TESSERACT_COMMON_IGNORE_WARNINGS_PUSH
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <tesseract_msgs/action/get_motion_plan.hpp>
+#include <tesseract_planning_instruction_msgs/action/get_motion_plan.hpp>
 TESSERACT_COMMON_IGNORE_WARNINGS_POP
 
 #include <tesseract/environment/fwd.h>
@@ -45,9 +46,14 @@ namespace revised_planning_server
 class TesseractPlanningServer
 {
 public:
+  using StructuredMotionPlan = tesseract_planning_instruction_msgs::action::GetMotionPlan;
+  using StructuredGoalHandle = rclcpp_action::ServerGoalHandle<StructuredMotionPlan>;
+
   static const std::string DEFAULT_PLANNER_PROFILES_PARAM;  // "/tesseract_planner_profiles"
 
   static const std::string DEFAULT_GET_MOTION_PLAN_ACTION;  // "/tesseract_get_motion_plan"
+
+  static const std::string DEFAULT_GET_STRUCTURED_MOTION_PLAN_ACTION;  // "/tesseract_get_structured_motion_plan"
 
   TesseractPlanningServer(rclcpp::Node::SharedPtr node, const std::string& robot_description, std::string name);
 
@@ -82,6 +88,12 @@ public:
       const std::shared_ptr<rclcpp_action::ServerGoalHandle<tesseract_msgs::action::GetMotionPlan>>  // NOLINT
           goal_handle);
 
+  rclcpp_action::GoalResponse handleStructuredGoal(const rclcpp_action::GoalUUID&,
+                                                   std::shared_ptr<const StructuredMotionPlan::Goal>);
+  rclcpp_action::CancelResponse handleStructuredCancel(const std::shared_ptr<StructuredGoalHandle> goal_handle);
+  void handleStructuredAccepted(const std::shared_ptr<StructuredGoalHandle> goal_handle);
+  void onStructuredMotionPlanningCallback(const std::shared_ptr<StructuredGoalHandle> goal_handle);
+
 protected:
   rclcpp::Node::SharedPtr node_;
 
@@ -99,6 +111,9 @@ protected:
 
   /** @brief The motion planning action server */
   rclcpp_action::Server<tesseract_msgs::action::GetMotionPlan>::SharedPtr motion_plan_server_;
+
+  /** @brief The structured motion planning action server */
+  rclcpp_action::Server<StructuredMotionPlan>::SharedPtr structured_motion_plan_server_;
 
   /** @brief TF buffer to track TCP transforms */
   std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
