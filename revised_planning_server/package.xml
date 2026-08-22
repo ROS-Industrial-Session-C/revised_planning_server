@@ -25,6 +25,18 @@
   <depend>tf2_eigen</depend>
   <depend>tf2_ros</depend>
 
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>joint_trajectory_controller</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>mock_components</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>simple_ur_cell_moveit_config</exec_depend>
+  <exec_depend>tesseract_ros2_planning_playground</exec_depend>
+  <exec_depend>xacro</exec_depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>
