@@ -7,6 +7,7 @@ endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
 find_package(tesseract REQUIRED COMPONENTS common collision)
 find_package(tesseract_planning REQUIRED COMPONENTS command_language motion_planners_trajopt)
 find_package(tesseract_planning_instruction_msgs REQUIRED)
