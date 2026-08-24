@@ -2,9 +2,9 @@
  * @file tesseract_planning_server_node.cpp
  * @brief The Tesseract planning server node
  *
- * @author Levi Armstrong
- * @date August 18, 2020
- * @version TODO
+ * @author Yasmine Makkaoui
+ * @date August 19, 2026
+ * @version 0.35.0
  * @bug No known bugs
  *
  * @copyright Copyright (c) 2020, Southwest Research Institute
