@@ -54,6 +54,32 @@ install(
   INCLUDES DESTINATION include
 )
 
+
+
+add_executable(instruction_conversion_service
+        src/instruction_conversion_service.cpp
+        src/cpp_ros_conversion.cpp)
+target_link_libraries(instruction_conversion_service
+        PUBLIC
+        rclcpp::rclcpp
+
+        tesseract::command_language
+        tesseract::common
+
+#        ${trajectory_msgs_TARGETS}
+        ${tesseract_msgs_TARGETS}
+        ${tesseract_planning_instruction_msgs_TARGETS}
+#        ${tesseract_planning_profile_msgs_TARGETS}
+        ${tesseract_rosutils_TARGETS}
+        PRIVATE
+)
+target_include_directories(instruction_conversion_service PUBLIC
+        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+        "$<INSTALL_INTERFACE:include>"
+)
+install(TARGETS instruction_conversion_service
+        DESTINATION lib/${PROJECT_NAME})
+
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
 
