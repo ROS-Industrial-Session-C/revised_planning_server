@@ -61,7 +61,7 @@ target_link_libraries(${PROJECT_NAME}
     tesseract_rosutils::tesseract_rosutils
   PRIVATE
     ${tf2_eigen_TARGETS}
-    tesseract_planning_conversions
+    tesseract_planning_conversions::tesseract_planning_conversions
 )
 target_compile_options(${PROJECT_NAME} PRIVATE ${TESSERACT_COMPILE_OPTIONS})
 target_clang_tidy(
