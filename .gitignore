@@ -1,0 +1,17 @@
+# ROS/colcon build output
+/build/
+/install/
+/log/
+
+# IDE settings and caches
+/.vscode/
+/.idea/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Editor and OS files
+*.swp
+*~
+.DS_Store
