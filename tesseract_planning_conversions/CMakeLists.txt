@@ -9,9 +9,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(tesseract REQUIRED COMPONENTS common collision)
-find_package(tesseract_planning REQUIRED COMPONENTS command_language motion_planners_trajopt)
+find_package(tesseract_planning REQUIRED COMPONENTS command_language motion_planners_trajopt task_composer)
 find_package(tesseract_planning_instruction_msgs REQUIRED)
 find_package(tesseract_planning_profile_msgs REQUIRED)
+find_package(tesseract_rosutils REQUIRED)
 find_package(trajopt_common REQUIRED)
 
 add_library(${PROJECT_NAME} SHARED
@@ -66,12 +67,12 @@ target_link_libraries(instruction_conversion_service
 
         tesseract::command_language
         tesseract::common
+        ${trajectory_msgs_TARGETS} # TODO need to discuss this
+        ${tesseract_msgs_TARGETS} # TODO need to discuss this
 
-#        ${trajectory_msgs_TARGETS}
-        ${tesseract_msgs_TARGETS}
         ${tesseract_planning_instruction_msgs_TARGETS}
 #        ${tesseract_planning_profile_msgs_TARGETS}
-        ${tesseract_rosutils_TARGETS}
+        tesseract_rosutils::tesseract_rosutils
         PRIVATE
 )
 target_include_directories(instruction_conversion_service PUBLIC

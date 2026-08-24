@@ -10,10 +10,12 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <depend>rclcpp</depend>
   <depend>tesseract</depend>
   <depend>tesseract_planning</depend>
   <depend>tesseract_planning_instruction_msgs</depend>
   <depend>tesseract_planning_profile_msgs</depend>
+  <depend>tesseract_rosutils</depend>
   <depend>trajopt_common</depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
