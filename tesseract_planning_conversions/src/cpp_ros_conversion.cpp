@@ -1,10 +1,14 @@
 //
 // Created by fabian on 13.08.26.
+// Update time consideratio StateWaypoint by yasmine 25.08.26.
 //
 
 
 #include "tesseract_planning_conversions/cpp_ros_conversion.h"
 #include <tesseract_rosutils/utils.h>
+
+#include <cmath>
+#include <cstdint>
 
 using namespace tesseract_planning_instruction_msgs::msg;
 
@@ -31,6 +35,26 @@ namespace tesseract_planning_conversions::cpp_ros_conversion
     bool toMsg(std::vector<double>& vector, const Eigen::VectorXd& eigen) {
         vector.resize(eigen.size());
         std::copy_n(eigen.data(), eigen.size(), vector.data());
+        return true;
+    }
+
+    bool fromMsg(double& time_from_start, const builtin_interfaces::msg::Duration& msg) {
+        time_from_start = static_cast<double>(msg.sec) + static_cast<double>(msg.nanosec) * 1.0e-9;
+        return true;
+    }
+    bool toMsg(builtin_interfaces::msg::Duration& msg, double time_from_start) {
+        const double whole_seconds = std::floor(time_from_start);
+
+        msg.sec = static_cast<std::int32_t>(whole_seconds);
+        msg.nanosec = static_cast<std::uint32_t>(
+            std::llround((time_from_start - whole_seconds) * 1.0e9));
+
+        if (msg.nanosec == 1000000000U)
+        {
+            ++msg.sec;
+            msg.nanosec = 0;
+        }
+
         return true;
     }
 
@@ -89,6 +113,7 @@ namespace tesseract_planning_conversions::cpp_ros_conversion
         toMsg(msg.velocity, waypoint_poly.getVelocity());
         toMsg(msg.acceleration, waypoint_poly.getAcceleration());
         toMsg(msg.effort, waypoint_poly.getEffort());
+        toMsg(msg.time_from_start, waypoint_poly.getTime());
 
         return true;
     }
@@ -100,6 +125,9 @@ namespace tesseract_planning_conversions::cpp_ros_conversion
         fromMsg(waypoint.getVelocity(), msg.velocity);
         fromMsg(waypoint.getAcceleration(), msg.acceleration);
         fromMsg(waypoint.getEffort(), msg.effort);
+        double time_from_start;
+        fromMsg(time_from_start, msg.time_from_start);
+        waypoint.setTime(time_from_start);
         return true;
     }
 
