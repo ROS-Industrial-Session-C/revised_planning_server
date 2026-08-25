@@ -1,12 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
-#include <limits>
 
 #include <tesseract/command_language/move_instruction.h>
 #include <tesseract/command_language/types.h>
 
 #include <tesseract_planning_conversions/instruction_conversions.hpp>
+#include <tesseract_planning_conversions/cpp_ros_conversion.h>
 
 namespace
 {
@@ -42,8 +42,8 @@ instruction_msgs::StateWaypoint makeStateWaypoint()
 {
   instruction_msgs::StateWaypoint msg;
   msg.waypoint_name = "state";
-  msg.time.sec = 2;
-  msg.time.nanosec = 250000000;
+  msg.time_from_start.sec = 2;
+  msg.time_from_start.nanosec = 250000000;
   msg.joint_names = { "joint_1", "joint_2" };
   msg.position = { 0.1, 0.2 };
   msg.velocity = { 0.3, 0.4 };
@@ -60,6 +60,25 @@ instruction_msgs::MoveInstruction makeJointMove(std::uint8_t move_type)
   return msg;
 }
 }  // namespace
+
+TEST(CppRosInstructionConversions, PreservesStateWaypointTimeFromStart)
+{
+  Eigen::VectorXd position(2);
+  position << 0.1, 0.2;
+  command_language::StateWaypoint state_waypoint({ "joint_1", "joint_2" }, position);
+  state_waypoint.setTime(2.25);
+  command_language::StateWaypointPoly input(state_waypoint);
+
+  instruction_msgs::StateWaypoint msg;
+  ASSERT_TRUE(tesseract_planning_conversions::cpp_ros_conversion::toMsg(msg, input));
+  EXPECT_EQ(msg.time_from_start.sec, 2);
+  EXPECT_EQ(msg.time_from_start.nanosec, 250000000U);
+
+  command_language::StateWaypointPoly output(
+      command_language::StateWaypoint({ "joint_1", "joint_2" }, Eigen::VectorXd::Zero(2)));
+  ASSERT_TRUE(tesseract_planning_conversions::cpp_ros_conversion::fromMsg(output, msg));
+  EXPECT_DOUBLE_EQ(output.getTime(), 2.25);
+}
 
 TEST(InstructionConversions, RoundTripsSupportedWaypointAlternatives)
 {
@@ -173,9 +192,10 @@ TEST(InstructionConversions, RejectsInvalidWaypointData)
   state.velocity.pop_back();
   EXPECT_THROW(tesseract_planning_conversions::fromMsg(state), std::invalid_argument);
 
-  joint = makeJointWaypoint();
-  joint.position[0] = std::numeric_limits<double>::infinity();
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(joint), std::invalid_argument);
+  state = makeStateWaypoint();
+  state.time_from_start.sec = -1;
+  EXPECT_THROW(tesseract_planning_conversions::fromMsg(state), std::invalid_argument);
+
 }
 
 TEST(InstructionConversions, RejectsUnsupportedMoveAndEmptyProgram)

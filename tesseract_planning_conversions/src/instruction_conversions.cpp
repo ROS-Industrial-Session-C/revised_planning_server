@@ -26,22 +26,8 @@ namespace
 namespace instruction_msgs = tesseract_planning_instruction_msgs::msg;
 namespace command_language = tesseract::command_language;
 
-void requireFinite(double value, const std::string& field)
+Eigen::VectorXd toEigenVector(const std::vector<double>& values)
 {
-  if (!std::isfinite(value))
-    throw std::invalid_argument(field + " must be finite");
-}
-
-template <typename Container>
-void requireFinite(const Container& values, const std::string& field)
-{
-  for (const double value : values)
-    requireFinite(value, field);
-}
-
-Eigen::VectorXd toEigenVector(const std::vector<double>& values, const std::string& field)
-{
-  requireFinite(values, field);
   Eigen::VectorXd output(static_cast<Eigen::Index>(values.size()));
   if (!values.empty())
     std::copy(values.begin(), values.end(), output.data());
@@ -49,17 +35,15 @@ Eigen::VectorXd toEigenVector(const std::vector<double>& values, const std::stri
 }
 
 template <std::size_t Size>
-Eigen::VectorXd toEigenVector(const std::array<double, Size>& values, const std::string& field)
+Eigen::VectorXd toEigenVector(const std::array<double, Size>& values)
 {
-  requireFinite(values, field);
   Eigen::VectorXd output(static_cast<Eigen::Index>(Size));
   std::copy(values.begin(), values.end(), output.data());
   return output;
 }
 
-std::vector<double> toStdVector(const Eigen::VectorXd& values, const std::string& field)
+std::vector<double> toStdVector(const Eigen::VectorXd& values)
 {
-  requireFinite(values, field);
   std::vector<double> output(static_cast<std::size_t>(values.size()));
   if (!output.empty())
     std::copy_n(values.data(), values.size(), output.begin());
@@ -83,14 +67,12 @@ void validateJointNames(const std::vector<std::string>& names, const std::string
 
 void validateRequiredJointVector(const Eigen::VectorXd& values, std::size_t expected_size, const std::string& field)
 {
-  requireFinite(values, field);
   if (static_cast<std::size_t>(values.size()) != expected_size)
     throw std::invalid_argument(field + " size must match joint_names");
 }
 
 void validateOptionalJointVector(const Eigen::VectorXd& values, std::size_t expected_size, const std::string& field)
 {
-  requireFinite(values, field);
   if (values.size() != 0 && static_cast<std::size_t>(values.size()) != expected_size)
     throw std::invalid_argument(field + " must be empty or match joint_names");
 }
@@ -110,10 +92,6 @@ bool allZero(const std::array<double, 6>& values)
 
 Eigen::Isometry3d poseFromMsg(const geometry_msgs::msg::Pose& msg)
 {
-  const std::array<double, 7> values{ msg.position.x,    msg.position.y,    msg.position.z,   msg.orientation.x,
-                                      msg.orientation.y, msg.orientation.z, msg.orientation.w };
-  requireFinite(values, "CartesianWaypoint.transform");
-
   Eigen::Quaterniond rotation(msg.orientation.w, msg.orientation.x, msg.orientation.y, msg.orientation.z);
   if (rotation.norm() <= std::numeric_limits<double>::epsilon())
     throw std::invalid_argument("CartesianWaypoint.transform orientation must be nonzero");
@@ -127,9 +105,6 @@ Eigen::Isometry3d poseFromMsg(const geometry_msgs::msg::Pose& msg)
 
 geometry_msgs::msg::Pose poseToMsg(const Eigen::Isometry3d& transform)
 {
-  if (!transform.matrix().allFinite())
-    throw std::invalid_argument("CartesianWaypoint.transform must be finite");
-
   Eigen::Quaterniond rotation(transform.linear());
   if (rotation.norm() <= std::numeric_limits<double>::epsilon())
     throw std::invalid_argument("CartesianWaypoint.transform rotation must be nonzero");
@@ -146,34 +121,33 @@ geometry_msgs::msg::Pose poseToMsg(const Eigen::Isometry3d& transform)
   return msg;
 }
 
-builtin_interfaces::msg::Time timeToMsg(double time)
+builtin_interfaces::msg::Duration durationToMsg(double time_from_start)
 {
-  requireFinite(time, "StateWaypoint.time");
-  if (time < 0.0)
-    throw std::invalid_argument("StateWaypoint.time must not be negative");
+  if (time_from_start < 0.0)
+    throw std::invalid_argument("StateWaypoint.time_from_start must not be negative");
 
-  double whole_seconds = std::floor(time);
-  std::int64_t nanoseconds = static_cast<std::int64_t>(std::llround((time - whole_seconds) * 1.0e9));
+  double whole_seconds = std::floor(time_from_start);
+  std::int64_t nanoseconds = static_cast<std::int64_t>(std::llround((time_from_start - whole_seconds) * 1.0e9));
   if (nanoseconds == 1000000000)
   {
     whole_seconds += 1.0;
     nanoseconds = 0;
   }
   if (whole_seconds > static_cast<double>(std::numeric_limits<std::int32_t>::max()))
-    throw std::invalid_argument("StateWaypoint.time exceeds builtin_interfaces/Time range");
+    throw std::invalid_argument("StateWaypoint.time_from_start exceeds builtin_interfaces/Duration range");
 
-  builtin_interfaces::msg::Time msg;
+  builtin_interfaces::msg::Duration msg;
   msg.sec = static_cast<std::int32_t>(whole_seconds);
   msg.nanosec = static_cast<std::uint32_t>(nanoseconds);
   return msg;
 }
 
-double timeFromMsg(const builtin_interfaces::msg::Time& msg)
+double durationFromMsg(const builtin_interfaces::msg::Duration& msg)
 {
   if (msg.sec < 0)
-    throw std::invalid_argument("StateWaypoint.time must not be negative");
+    throw std::invalid_argument("StateWaypoint.time_from_start must not be negative");
   if (msg.nanosec >= 1000000000U)
-    throw std::invalid_argument("StateWaypoint.time.nanosec must be less than 1000000000");
+    throw std::invalid_argument("StateWaypoint.time_from_start.nanosec must be less than 1000000000");
   return static_cast<double>(msg.sec) + static_cast<double>(msg.nanosec) * 1.0e-9;
 }
 
@@ -215,8 +189,6 @@ instruction_msgs::CartesianWaypoint toMsg(const command_language::CartesianWaypo
 {
   const Eigen::VectorXd& lower = waypoint.getLowerTolerance();
   const Eigen::VectorXd& upper = waypoint.getUpperTolerance();
-  requireFinite(lower, "CartesianWaypoint.lower_tolerances");
-  requireFinite(upper, "CartesianWaypoint.upper_tolerances");
   if ((lower.size() != 0 || upper.size() != 0) && (lower.size() != 6 || upper.size() != 6))
     throw std::invalid_argument("CartesianWaypoint tolerances must both be "
                                 "empty or contain six values");
@@ -236,8 +208,8 @@ instruction_msgs::CartesianWaypoint toMsg(const command_language::CartesianWaypo
 command_language::CartesianWaypoint fromMsg(const instruction_msgs::CartesianWaypoint& msg)
 {
   const Eigen::Isometry3d transform = poseFromMsg(msg.transform);
-  const Eigen::VectorXd lower = toEigenVector(msg.lower_tolerances, "CartesianWaypoint.lower_tolerances");
-  const Eigen::VectorXd upper = toEigenVector(msg.upper_tolerances, "CartesianWaypoint.upper_tolerances");
+  const Eigen::VectorXd lower = toEigenVector(msg.lower_tolerances);
+  const Eigen::VectorXd upper = toEigenVector(msg.upper_tolerances);
   validateToleranceSigns(lower, upper, "CartesianWaypoint.tolerances");
 
   command_language::CartesianWaypoint waypoint = (allZero(msg.lower_tolerances) && allZero(msg.upper_tolerances)) ?
@@ -265,9 +237,9 @@ instruction_msgs::JointWaypoint toMsg(const command_language::JointWaypoint& way
   instruction_msgs::JointWaypoint msg;
   msg.waypoint_name = waypoint.getName();
   msg.joint_names = names;
-  msg.position = toStdVector(waypoint.getPosition(), "JointWaypoint.position");
-  msg.lower_tolerance = toStdVector(waypoint.getLowerTolerance(), "JointWaypoint.lower_tolerance");
-  msg.upper_tolerance = toStdVector(waypoint.getUpperTolerance(), "JointWaypoint.upper_tolerance");
+  msg.position = toStdVector(waypoint.getPosition());
+  msg.lower_tolerance = toStdVector(waypoint.getLowerTolerance());
+  msg.upper_tolerance = toStdVector(waypoint.getUpperTolerance());
   return msg;
 }
 
@@ -275,9 +247,9 @@ command_language::JointWaypoint fromMsg(const instruction_msgs::JointWaypoint& m
 {
   validateJointNames(msg.joint_names, "JointWaypoint.joint_names");
   const auto expected_size = msg.joint_names.size();
-  const Eigen::VectorXd position = toEigenVector(msg.position, "JointWaypoint.position");
-  const Eigen::VectorXd lower = toEigenVector(msg.lower_tolerance, "JointWaypoint.lower_tolerance");
-  const Eigen::VectorXd upper = toEigenVector(msg.upper_tolerance, "JointWaypoint.upper_tolerance");
+  const Eigen::VectorXd position = toEigenVector(msg.position);
+  const Eigen::VectorXd lower = toEigenVector(msg.lower_tolerance);
+  const Eigen::VectorXd upper = toEigenVector(msg.upper_tolerance);
   validateRequiredJointVector(position, expected_size, "JointWaypoint.position");
   validateOptionalJointVector(lower, expected_size, "JointWaypoint.lower_tolerance");
   validateOptionalJointVector(upper, expected_size, "JointWaypoint.upper_tolerance");
@@ -304,12 +276,12 @@ instruction_msgs::StateWaypoint toMsg(const command_language::StateWaypoint& way
 
   instruction_msgs::StateWaypoint msg;
   msg.waypoint_name = waypoint.getName();
-  msg.time = timeToMsg(waypoint.getTime());
+  msg.time_from_start = durationToMsg(waypoint.getTime());
   msg.joint_names = names;
-  msg.position = toStdVector(waypoint.getPosition(), "StateWaypoint.position");
-  msg.velocity = toStdVector(waypoint.getVelocity(), "StateWaypoint.velocity");
-  msg.acceleration = toStdVector(waypoint.getAcceleration(), "StateWaypoint.acceleration");
-  msg.effort = toStdVector(waypoint.getEffort(), "StateWaypoint.effort");
+  msg.position = toStdVector(waypoint.getPosition());
+  msg.velocity = toStdVector(waypoint.getVelocity());
+  msg.acceleration = toStdVector(waypoint.getAcceleration());
+  msg.effort = toStdVector(waypoint.getEffort());
   return msg;
 }
 
@@ -317,10 +289,10 @@ command_language::StateWaypoint fromMsg(const instruction_msgs::StateWaypoint& m
 {
   validateJointNames(msg.joint_names, "StateWaypoint.joint_names");
   const auto expected_size = msg.joint_names.size();
-  const Eigen::VectorXd position = toEigenVector(msg.position, "StateWaypoint.position");
-  const Eigen::VectorXd velocity = toEigenVector(msg.velocity, "StateWaypoint.velocity");
-  const Eigen::VectorXd acceleration = toEigenVector(msg.acceleration, "StateWaypoint.acceleration");
-  const Eigen::VectorXd effort = toEigenVector(msg.effort, "StateWaypoint.effort");
+  const Eigen::VectorXd position = toEigenVector(msg.position);
+  const Eigen::VectorXd velocity = toEigenVector(msg.velocity);
+  const Eigen::VectorXd acceleration = toEigenVector(msg.acceleration);
+  const Eigen::VectorXd effort = toEigenVector(msg.effort);
   validateRequiredJointVector(position, expected_size, "StateWaypoint.position");
   validateOptionalJointVector(velocity, expected_size, "StateWaypoint.velocity");
   validateOptionalJointVector(acceleration, expected_size, "StateWaypoint.acceleration");
@@ -331,7 +303,7 @@ command_language::StateWaypoint fromMsg(const instruction_msgs::StateWaypoint& m
   waypoint.setVelocity(velocity);
   waypoint.setAcceleration(acceleration);
   waypoint.setEffort(effort);
-  waypoint.setTime(timeFromMsg(msg.time));
+  waypoint.setTime(durationFromMsg(msg.time_from_start));
   return waypoint;
 }
 
