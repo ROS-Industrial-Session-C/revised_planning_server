@@ -1,5 +1,8 @@
 #include <tesseract_planning_conversions/instruction_conversions.hpp>
 
+#include <tesseract_rosutils/conversions.h>
+#include <tesseract_rosutils/utils.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,14 +28,6 @@ namespace
 {
 namespace instruction_msgs = tesseract_planning_instruction_msgs::msg;
 namespace command_language = tesseract::command_language;
-
-Eigen::VectorXd toEigenVector(const std::vector<double>& values)
-{
-  Eigen::VectorXd output(static_cast<Eigen::Index>(values.size()));
-  if (!values.empty())
-    std::copy(values.begin(), values.end(), output.data());
-  return output;
-}
 
 template <std::size_t Size>
 Eigen::VectorXd toEigenVector(const std::array<double, Size>& values)
@@ -88,37 +83,6 @@ void validateToleranceSigns(const Eigen::VectorXd& lower, const Eigen::VectorXd&
 bool allZero(const std::array<double, 6>& values)
 {
   return std::all_of(values.begin(), values.end(), [](double value) { return value == 0.0; });
-}
-
-Eigen::Isometry3d poseFromMsg(const geometry_msgs::msg::Pose& msg)
-{
-  Eigen::Quaterniond rotation(msg.orientation.w, msg.orientation.x, msg.orientation.y, msg.orientation.z);
-  if (rotation.norm() <= std::numeric_limits<double>::epsilon())
-    throw std::invalid_argument("CartesianWaypoint.transform orientation must be nonzero");
-  rotation.normalize();
-
-  Eigen::Isometry3d transform = Eigen::Isometry3d::Identity();
-  transform.translation() = Eigen::Vector3d(msg.position.x, msg.position.y, msg.position.z);
-  transform.linear() = rotation.toRotationMatrix();
-  return transform;
-}
-
-geometry_msgs::msg::Pose poseToMsg(const Eigen::Isometry3d& transform)
-{
-  Eigen::Quaterniond rotation(transform.linear());
-  if (rotation.norm() <= std::numeric_limits<double>::epsilon())
-    throw std::invalid_argument("CartesianWaypoint.transform rotation must be nonzero");
-  rotation.normalize();
-
-  geometry_msgs::msg::Pose msg;
-  msg.position.x = transform.translation().x();
-  msg.position.y = transform.translation().y();
-  msg.position.z = transform.translation().z();
-  msg.orientation.x = rotation.x();
-  msg.orientation.y = rotation.y();
-  msg.orientation.z = rotation.z();
-  msg.orientation.w = rotation.w();
-  return msg;
 }
 
 builtin_interfaces::msg::Duration durationToMsg(double time_from_start)
@@ -196,7 +160,11 @@ instruction_msgs::CartesianWaypoint toMsg(const command_language::CartesianWaypo
 
   instruction_msgs::CartesianWaypoint msg;
   msg.waypoint_name = waypoint.getName();
-  msg.transform = poseToMsg(waypoint.getTransform());
+  const Eigen::Quaterniond rotation(waypoint.getTransform().linear());
+  if (rotation.norm() <= std::numeric_limits<double>::epsilon())
+    throw std::invalid_argument("CartesianWaypoint.transform rotation must be nonzero");
+  if (!tesseract_rosutils::toMsg(msg.transform, waypoint.getTransform()))
+    throw std::invalid_argument("Failed to convert CartesianWaypoint.transform");
   if (lower.size() == 6)
   {
     std::copy_n(lower.data(), 6, msg.lower_tolerances.begin());
@@ -207,7 +175,13 @@ instruction_msgs::CartesianWaypoint toMsg(const command_language::CartesianWaypo
 
 command_language::CartesianWaypoint fromMsg(const instruction_msgs::CartesianWaypoint& msg)
 {
-  const Eigen::Isometry3d transform = poseFromMsg(msg.transform);
+  const Eigen::Quaterniond rotation(
+      msg.transform.orientation.w, msg.transform.orientation.x, msg.transform.orientation.y, msg.transform.orientation.z);
+  if (rotation.norm() <= std::numeric_limits<double>::epsilon())
+    throw std::invalid_argument("CartesianWaypoint.transform orientation must be nonzero");
+  Eigen::Isometry3d transform;
+  if (!tesseract_rosutils::fromMsg(transform, msg.transform))
+    throw std::invalid_argument("Failed to convert CartesianWaypoint.transform");
   const Eigen::VectorXd lower = toEigenVector(msg.lower_tolerances);
   const Eigen::VectorXd upper = toEigenVector(msg.upper_tolerances);
   validateToleranceSigns(lower, upper, "CartesianWaypoint.tolerances");
@@ -247,9 +221,9 @@ command_language::JointWaypoint fromMsg(const instruction_msgs::JointWaypoint& m
 {
   validateJointNames(msg.joint_names, "JointWaypoint.joint_names");
   const auto expected_size = msg.joint_names.size();
-  const Eigen::VectorXd position = toEigenVector(msg.position);
-  const Eigen::VectorXd lower = toEigenVector(msg.lower_tolerance);
-  const Eigen::VectorXd upper = toEigenVector(msg.upper_tolerance);
+  const Eigen::VectorXd position = tesseract_rosutils::toEigen(msg.position);
+  const Eigen::VectorXd lower = tesseract_rosutils::toEigen(msg.lower_tolerance);
+  const Eigen::VectorXd upper = tesseract_rosutils::toEigen(msg.upper_tolerance);
   validateRequiredJointVector(position, expected_size, "JointWaypoint.position");
   validateOptionalJointVector(lower, expected_size, "JointWaypoint.lower_tolerance");
   validateOptionalJointVector(upper, expected_size, "JointWaypoint.upper_tolerance");
@@ -289,10 +263,10 @@ command_language::StateWaypoint fromMsg(const instruction_msgs::StateWaypoint& m
 {
   validateJointNames(msg.joint_names, "StateWaypoint.joint_names");
   const auto expected_size = msg.joint_names.size();
-  const Eigen::VectorXd position = toEigenVector(msg.position);
-  const Eigen::VectorXd velocity = toEigenVector(msg.velocity);
-  const Eigen::VectorXd acceleration = toEigenVector(msg.acceleration);
-  const Eigen::VectorXd effort = toEigenVector(msg.effort);
+  const Eigen::VectorXd position = tesseract_rosutils::toEigen(msg.position);
+  const Eigen::VectorXd velocity = tesseract_rosutils::toEigen(msg.velocity);
+  const Eigen::VectorXd acceleration = tesseract_rosutils::toEigen(msg.acceleration);
+  const Eigen::VectorXd effort = tesseract_rosutils::toEigen(msg.effort);
   validateRequiredJointVector(position, expected_size, "StateWaypoint.position");
   validateOptionalJointVector(velocity, expected_size, "StateWaypoint.velocity");
   validateOptionalJointVector(acceleration, expected_size, "StateWaypoint.acceleration");
