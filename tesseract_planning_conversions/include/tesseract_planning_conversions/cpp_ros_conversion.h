@@ -22,6 +22,7 @@
 #include <tesseract_planning_instruction_msgs/msg/waypoint_poly.hpp>
 #include <tesseract_planning_instruction_msgs/msg/manipulator_info.hpp>
 #include <tesseract_planning_instruction_msgs/msg/move_instruction.hpp>
+#include <builtin_interfaces/msg/duration.hpp>
 
 
 namespace tesseract_planning_conversions::cpp_ros_conversion
@@ -34,6 +35,9 @@ namespace tesseract_planning_conversions::cpp_ros_conversion
 
     bool fromMsg(Eigen::VectorXd& eigen, const std::vector<double>& vector);
     bool toMsg(std::vector<double>& vector, const Eigen::VectorXd& eigen);
+
+    bool fromMsg(double& time_from_start, const builtin_interfaces::msg::Duration& msg);
+    bool toMsg(builtin_interfaces::msg::Duration& msg, double time_from_start);
 
 
     bool toMsg(tesseract_planning_instruction_msgs::msg::CartesianWaypoint& msg, const tesseract::command_language::CartesianWaypointPoly& waypoint_poly);
