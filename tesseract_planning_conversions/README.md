@@ -4,13 +4,99 @@ This package converts between the typed ROS 2 planning messages and native
 Tesseract planning objects. It belongs on the server side because its public
 API includes Tesseract C++ types; ROS clients need only the message packages.
 
-Both conversion directions are provided:
+Both conversion directions are provided where listed:
 
 - `fromMsg()`: typed ROS message to a native Tesseract object;
 - `toMsg()`: native Tesseract object to a typed ROS message.
 
-Invalid or unrepresentable input throws `std::invalid_argument` before the
-planning pipeline is started.
+The package contains two instruction-conversion implementations. The
+prioritized `cpp_ros_conversion` implementation reports success with `bool`
+and writes to output parameters. The implementation declared in
+`instruction_conversions.hpp` returns converted values and throws
+`std::invalid_argument` for invalid or unrepresentable input. Profile
+conversions also use the return-value/exception API.
+
+## Conversion inventory
+
+### Prioritized instruction conversions: `cpp_ros_conversion`
+
+These conversions are declared in
+`include/tesseract_planning_conversions/cpp_ros_conversion.h`. Their
+implementation is currently compiled into the `instruction_conversion_service`
+executable and is used by its two service callbacks.
+
+Every row supports conversion in both directions.
+
+| ROS or standard C++ representation | Native Tesseract representation |
+|---|---|
+| `std::array<double, N>` | `Eigen::VectorXd` |
+| `std::vector<double>` | `Eigen::VectorXd` |
+| `tesseract_planning_instruction_msgs::msg::CartesianWaypoint` | `tesseract::command_language::CartesianWaypointPoly` |
+| `tesseract_planning_instruction_msgs::msg::JointWaypoint` | `tesseract::command_language::JointWaypointPoly` |
+| `tesseract_planning_instruction_msgs::msg::StateWaypoint` | `tesseract::command_language::StateWaypointPoly` |
+| `tesseract_planning_instruction_msgs::msg::WaypointPoly` | `tesseract::command_language::WaypointPoly` |
+| `tesseract_planning_instruction_msgs::msg::ManipulatorInfo` | `tesseract::common::ManipulatorInfo` |
+| `tesseract_planning_instruction_msgs::msg::MoveInstruction` | `tesseract::command_language::MoveInstructionPoly` |
+
+### Additional instruction-conversion implementation
+
+These conversions are declared in
+`include/tesseract_planning_conversions/instruction_conversions.hpp` and are
+compiled into the `tesseract_planning_conversions` shared library. Every row
+supports conversion in both directions through `toMsg()` and `fromMsg()`.
+
+| Typed ROS representation | Native Tesseract representation |
+|---|---|
+| `ManipulatorInfo` | `tesseract::common::ManipulatorInfo` |
+| `CartesianWaypoint` | `tesseract::command_language::CartesianWaypoint` |
+| `JointWaypoint` | `tesseract::command_language::JointWaypoint` |
+| `StateWaypoint` | `tesseract::command_language::StateWaypoint` |
+| `WaypointPoly` | `tesseract::command_language::WaypointPoly` |
+| `MoveInstruction` | `tesseract::command_language::MoveInstructionPoly` |
+| `CompositeInstruction` | `tesseract::command_language::CompositeInstruction` |
+
+### Profile and collision conversions
+
+These conversions are declared in
+`include/tesseract_planning_conversions/profile_conversions.hpp` and are
+compiled into the `tesseract_planning_conversions` shared library. Every row
+supports conversion in both directions through `toMsg()` and `fromMsg()`.
+
+| Typed ROS representation | Native Tesseract or TrajOpt representation |
+|---|---|
+| `TrajOptCartesianWaypointConfig` | `tesseract::motion_planners::TrajOptCartesianWaypointConfig` |
+| `TrajOptJointWaypointConfig` | `tesseract::motion_planners::TrajOptJointWaypointConfig` |
+| `CollisionCoeffData` | `trajopt_common::CollisionCoeffData` |
+| `ContactManagerConfig` | `tesseract::collision::ContactManagerConfig` |
+| `ContactRequest` | `tesseract::collision::ContactRequest` |
+| `CollisionCheckConfig` | `tesseract::collision::CollisionCheckConfig` |
+| `TrajOptCollisionConfig` | `trajopt_common::TrajOptCollisionConfig` |
+| `TrajOptDefaultMoveProfile` | `tesseract::motion_planners::TrajOptDefaultMoveProfile` |
+| `TrajOptDefaultCompositeProfile` | `tesseract::motion_planners::TrajOptDefaultCompositeProfile` |
+| `ProfilePoly` | Supported concrete `tesseract::common::Profile` objects |
+| `ProfileDictionary` | `tesseract::common::ProfileDictionary` |
+
+### Service conversions
+
+Both services are provided by the `instruction_conversion_service` node and
+use the prioritized `cpp_ros_conversion` implementation.
+
+| Service | Request | Response | Conversion |
+|---|---|---|---|
+| `/instruction_conversion/ros_to_tesseract` | `MoveInstruction[] instructions` | `string instruction_anypoly_xml` | Structured ROS move instructions to an AnyPoly-wrapped native `CompositeInstruction` XML archive |
+| `/instruction_conversion/tesseract_to_ros` | `string instruction_anypoly_xml` | `MoveInstruction[] instructions` | AnyPoly-wrapped native `CompositeInstruction` XML archive to flattened structured ROS move instructions |
+
+### Not currently provided by this package
+
+The following conversions and services have been discussed but do not yet
+exist in `tesseract_planning_conversions`:
+
+- `trajectory_msgs::msg::JointTrajectory` to
+  `tesseract_msgs::msg::Trajectory`; See Issue #4
+allowing direct conversion to a Workbench trajectory message;
+- `/trajectory_conversion/ros_to_tesseract`;
+- a service returning XML serialized directly as a native
+  `CompositeInstruction` rather than an `AnyPoly` wrapper.
 
 ## Supported instruction model
 
@@ -141,4 +227,3 @@ supported waypoint alternatives, explicit move-type mapping, profile
 inheritance, invalid polymorphism, invalid waypoint data, unsupported moves,
 and empty programs. The complete conversion test run reports 20 tests with no
 errors, failures, or skipped tests.
-
