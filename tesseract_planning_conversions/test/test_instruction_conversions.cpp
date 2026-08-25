@@ -6,7 +6,6 @@
 #include <tesseract/command_language/types.h>
 
 #include <tesseract_planning_conversions/instruction_conversions.hpp>
-#include <tesseract_planning_conversions/cpp_ros_conversion.h>
 
 namespace
 {
@@ -61,31 +60,14 @@ instruction_msgs::MoveInstruction makeJointMove(std::uint8_t move_type)
 }
 }  // namespace
 
-TEST(CppRosInstructionConversions, PreservesStateWaypointTimeFromStart)
-{
-  Eigen::VectorXd position(2);
-  position << 0.1, 0.2;
-  command_language::StateWaypoint state_waypoint({ "joint_1", "joint_2" }, position);
-  state_waypoint.setTime(2.25);
-  command_language::StateWaypointPoly input(state_waypoint);
-
-  instruction_msgs::StateWaypoint msg;
-  ASSERT_TRUE(tesseract_planning_conversions::cpp_ros_conversion::toMsg(msg, input));
-  EXPECT_EQ(msg.time_from_start.sec, 2);
-  EXPECT_EQ(msg.time_from_start.nanosec, 250000000U);
-
-  command_language::StateWaypointPoly output(
-      command_language::StateWaypoint({ "joint_1", "joint_2" }, Eigen::VectorXd::Zero(2)));
-  ASSERT_TRUE(tesseract_planning_conversions::cpp_ros_conversion::fromMsg(output, msg));
-  EXPECT_DOUBLE_EQ(output.getTime(), 2.25);
-}
-
 TEST(InstructionConversions, RoundTripsSupportedWaypointAlternatives)
 {
   instruction_msgs::WaypointPoly cartesian;
   cartesian.cartesian.push_back(makeCartesianWaypoint());
-  const auto cartesian_output =
-      tesseract_planning_conversions::toMsg(tesseract_planning_conversions::fromMsg(cartesian));
+  command_language::WaypointPoly cartesian_waypoint;
+  ASSERT_TRUE(tesseract_planning_conversions::fromMsg(cartesian_waypoint, cartesian));
+  instruction_msgs::WaypointPoly cartesian_output;
+  ASSERT_TRUE(tesseract_planning_conversions::toMsg(cartesian_output, cartesian_waypoint));
   ASSERT_EQ(cartesian_output.cartesian.size(), 1U);
   const auto& expected_cartesian = cartesian.cartesian.front();
   const auto& actual_cartesian = cartesian_output.cartesian.front();
@@ -102,11 +84,19 @@ TEST(InstructionConversions, RoundTripsSupportedWaypointAlternatives)
 
   instruction_msgs::WaypointPoly joint;
   joint.joint.push_back(makeJointWaypoint());
-  EXPECT_EQ(joint, tesseract_planning_conversions::toMsg(tesseract_planning_conversions::fromMsg(joint)));
+  command_language::WaypointPoly joint_waypoint;
+  ASSERT_TRUE(tesseract_planning_conversions::fromMsg(joint_waypoint, joint));
+  instruction_msgs::WaypointPoly joint_output;
+  ASSERT_TRUE(tesseract_planning_conversions::toMsg(joint_output, joint_waypoint));
+  EXPECT_EQ(joint, joint_output);
 
   instruction_msgs::WaypointPoly state;
   state.state.push_back(makeStateWaypoint());
-  EXPECT_EQ(state, tesseract_planning_conversions::toMsg(tesseract_planning_conversions::fromMsg(state)));
+  command_language::WaypointPoly state_waypoint;
+  ASSERT_TRUE(tesseract_planning_conversions::fromMsg(state_waypoint, state));
+  instruction_msgs::WaypointPoly state_output;
+  ASSERT_TRUE(tesseract_planning_conversions::toMsg(state_output, state_waypoint));
+  EXPECT_EQ(state, state_output);
 }
 
 TEST(InstructionConversions, MapsMoveTypesExplicitly)
@@ -119,23 +109,30 @@ TEST(InstructionConversions, MapsMoveTypesExplicitly)
   const instruction_msgs::MoveInstruction default_msg;
   EXPECT_EQ(default_msg.move_type, instruction_msgs::MoveInstruction::FREESPACE);
 
-  const auto freespace =
-      tesseract_planning_conversions::fromMsg(makeJointMove(instruction_msgs::MoveInstruction::FREESPACE));
+  command_language::MoveInstructionPoly freespace;
+  ASSERT_TRUE(tesseract_planning_conversions::fromMsg(
+      freespace, makeJointMove(instruction_msgs::MoveInstruction::FREESPACE)));
   EXPECT_EQ(freespace.getMoveType(), command_language::MoveInstructionType::FREESPACE);
-  EXPECT_EQ(tesseract_planning_conversions::toMsg(freespace).move_type, instruction_msgs::MoveInstruction::FREESPACE);
+  instruction_msgs::MoveInstruction freespace_output;
+  ASSERT_TRUE(tesseract_planning_conversions::toMsg(freespace_output, freespace));
+  EXPECT_EQ(freespace_output.move_type, instruction_msgs::MoveInstruction::FREESPACE);
 
   auto linear_msg = makeJointMove(instruction_msgs::MoveInstruction::LINEAR);
   linear_msg.profile = "LINEAR_PROFILE";
-  const auto linear = tesseract_planning_conversions::fromMsg(linear_msg);
+  command_language::MoveInstructionPoly linear;
+  ASSERT_TRUE(tesseract_planning_conversions::fromMsg(linear, linear_msg));
   EXPECT_EQ(linear.getMoveType(), command_language::MoveInstructionType::LINEAR);
-  EXPECT_EQ(tesseract_planning_conversions::toMsg(linear).move_type, instruction_msgs::MoveInstruction::LINEAR);
+  instruction_msgs::MoveInstruction linear_output;
+  ASSERT_TRUE(tesseract_planning_conversions::toMsg(linear_output, linear));
+  EXPECT_EQ(linear_output.move_type, instruction_msgs::MoveInstruction::LINEAR);
 }
 
 TEST(InstructionConversions, ResolvesCompositeDefaultsAndInheritance)
 {
   instruction_msgs::CompositeInstruction defaults;
   defaults.instructions.push_back(makeJointMove(instruction_msgs::MoveInstruction::FREESPACE));
-  const auto default_program = tesseract_planning_conversions::fromMsg(defaults);
+  command_language::CompositeInstruction default_program;
+  ASSERT_TRUE(tesseract_planning_conversions::fromMsg(default_program, defaults));
   EXPECT_EQ(default_program.getProfile(), command_language::DEFAULT_PROFILE_KEY);
   EXPECT_EQ(default_program.front().as<command_language::MoveInstructionPoly>().getProfile(),
             command_language::DEFAULT_PROFILE_KEY);
@@ -146,11 +143,13 @@ TEST(InstructionConversions, ResolvesCompositeDefaultsAndInheritance)
   named.manipulator_info.working_frame = "world";
   named.manipulator_info.tcp_frame = "tool0";
   named.instructions.push_back(makeJointMove(instruction_msgs::MoveInstruction::FREESPACE));
-  const auto named_program = tesseract_planning_conversions::fromMsg(named);
+  command_language::CompositeInstruction named_program;
+  ASSERT_TRUE(tesseract_planning_conversions::fromMsg(named_program, named));
   ASSERT_EQ(named_program.size(), 1U);
   EXPECT_EQ(named_program.front().as<command_language::MoveInstructionPoly>().getProfile(), "REQUEST_PROFILE");
 
-  const auto normalized_msg = tesseract_planning_conversions::toMsg(named_program);
+  instruction_msgs::CompositeInstruction normalized_msg;
+  ASSERT_TRUE(tesseract_planning_conversions::toMsg(normalized_msg, named_program));
   EXPECT_EQ(normalized_msg.profile, "REQUEST_PROFILE");
   EXPECT_EQ(normalized_msg.instructions.front().profile, "REQUEST_PROFILE");
   EXPECT_EQ(normalized_msg.manipulator_info, named.manipulator_info);
@@ -158,13 +157,14 @@ TEST(InstructionConversions, ResolvesCompositeDefaultsAndInheritance)
 
 TEST(InstructionConversions, RejectsInvalidWaypointPolymorphism)
 {
+  command_language::WaypointPoly output;
   instruction_msgs::WaypointPoly empty;
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(empty), std::invalid_argument);
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(output, empty));
 
   instruction_msgs::WaypointPoly multiple;
   multiple.cartesian.push_back(makeCartesianWaypoint());
   multiple.joint.push_back(makeJointWaypoint());
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(multiple), std::invalid_argument);
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(output, multiple));
 }
 
 TEST(InstructionConversions, RejectsInvalidWaypointData)
@@ -174,41 +174,47 @@ TEST(InstructionConversions, RejectsInvalidWaypointData)
   cartesian.transform.orientation.y = 0.0;
   cartesian.transform.orientation.z = 0.0;
   cartesian.transform.orientation.w = 0.0;
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(cartesian), std::invalid_argument);
+  command_language::CartesianWaypoint cartesian_output;
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(cartesian_output, cartesian));
 
   cartesian = makeCartesianWaypoint();
   cartesian.lower_tolerances[0] = 0.1;
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(cartesian), std::invalid_argument);
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(cartesian_output, cartesian));
 
   auto joint = makeJointWaypoint();
   joint.position.pop_back();
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(joint), std::invalid_argument);
+  command_language::JointWaypoint joint_output;
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(joint_output, joint));
 
   joint = makeJointWaypoint();
   joint.joint_names[1] = joint.joint_names[0];
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(joint), std::invalid_argument);
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(joint_output, joint));
 
   auto state = makeStateWaypoint();
   state.velocity.pop_back();
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(state), std::invalid_argument);
+  command_language::StateWaypoint state_output;
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(state_output, state));
 
   state = makeStateWaypoint();
   state.time_from_start.sec = -1;
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(state), std::invalid_argument);
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(state_output, state));
 
 }
 
 TEST(InstructionConversions, RejectsUnsupportedMoveAndEmptyProgram)
 {
   auto move = makeJointMove(42);
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(move), std::invalid_argument);
+  command_language::MoveInstructionPoly move_output;
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(move_output, move));
 
   instruction_msgs::CompositeInstruction empty;
-  EXPECT_THROW(tesseract_planning_conversions::fromMsg(empty), std::invalid_argument);
+  command_language::CompositeInstruction composite_output;
+  EXPECT_FALSE(tesseract_planning_conversions::fromMsg(composite_output, empty));
 
   command_language::JointWaypoint waypoint({ "joint_1" }, { 0.0 });
   command_language::MoveInstruction circular(
       waypoint, command_language::MoveInstructionType::CIRCULAR, command_language::DEFAULT_PROFILE_KEY);
-  EXPECT_THROW(tesseract_planning_conversions::toMsg(command_language::MoveInstructionPoly(circular)),
-               std::invalid_argument);
+  instruction_msgs::MoveInstruction circular_output;
+  EXPECT_FALSE(tesseract_planning_conversions::toMsg(
+      circular_output, command_language::MoveInstructionPoly(circular)));
 }

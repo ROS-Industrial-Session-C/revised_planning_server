@@ -34,6 +34,7 @@ target_link_libraries(${PROJECT_NAME}
   tesseract::collision
   tesseract::command_language
   tesseract::motion_planners_trajopt
+  tesseract_rosutils::tesseract_rosutils
   trajopt::trajopt_common
 )
 
@@ -112,6 +113,7 @@ ament_export_dependencies(
   tesseract_planning
   tesseract_planning_instruction_msgs
   tesseract_planning_profile_msgs
+  tesseract_rosutils
   trajopt_common
 )
 

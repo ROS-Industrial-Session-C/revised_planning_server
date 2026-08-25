@@ -8,7 +8,6 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <stdexcept>
 #include <string>
 #include <typeindex>
 #include <unordered_set>
@@ -30,54 +29,50 @@ namespace instruction_msgs = tesseract_planning_instruction_msgs::msg;
 namespace command_language = tesseract::command_language;
 
 template <std::size_t Size>
-Eigen::VectorXd toEigenVector(const std::array<double, Size>& values)
+bool fromMsg(Eigen::VectorXd& output, const std::array<double, Size>& values)
 {
-  Eigen::VectorXd output(static_cast<Eigen::Index>(Size));
+  output.resize(static_cast<Eigen::Index>(Size));
   std::copy(values.begin(), values.end(), output.data());
-  return output;
+  return true;
 }
 
-std::vector<double> toStdVector(const Eigen::VectorXd& values)
+bool toMsg(std::vector<double>& output, const Eigen::VectorXd& values)
 {
-  std::vector<double> output(static_cast<std::size_t>(values.size()));
+  output.resize(static_cast<std::size_t>(values.size()));
   if (!output.empty())
     std::copy_n(values.data(), values.size(), output.begin());
-  return output;
+  return true;
 }
 
-void validateJointNames(const std::vector<std::string>& names, const std::string& field)
+bool validateJointNames(const std::vector<std::string>& names)
 {
   if (names.empty())
-    throw std::invalid_argument(field + " must not be empty");
+    return false;
 
   std::unordered_set<std::string> unique_names;
   for (const auto& name : names)
   {
     if (name.empty())
-      throw std::invalid_argument(field + " must not contain empty names");
+      return false;
     if (!unique_names.insert(name).second)
-      throw std::invalid_argument(field + " must contain unique names");
+      return false;
   }
+  return true;
 }
 
-void validateRequiredJointVector(const Eigen::VectorXd& values, std::size_t expected_size, const std::string& field)
+bool validateRequiredJointVector(const Eigen::VectorXd& values, std::size_t expected_size)
 {
-  if (static_cast<std::size_t>(values.size()) != expected_size)
-    throw std::invalid_argument(field + " size must match joint_names");
+  return static_cast<std::size_t>(values.size()) == expected_size;
 }
 
-void validateOptionalJointVector(const Eigen::VectorXd& values, std::size_t expected_size, const std::string& field)
+bool validateOptionalJointVector(const Eigen::VectorXd& values, std::size_t expected_size)
 {
-  if (values.size() != 0 && static_cast<std::size_t>(values.size()) != expected_size)
-    throw std::invalid_argument(field + " must be empty or match joint_names");
+  return values.size() == 0 || static_cast<std::size_t>(values.size()) == expected_size;
 }
 
-void validateToleranceSigns(const Eigen::VectorXd& lower, const Eigen::VectorXd& upper, const std::string& field)
+bool validateToleranceSigns(const Eigen::VectorXd& lower, const Eigen::VectorXd& upper)
 {
-  if ((lower.array() > 0.0).any())
-    throw std::invalid_argument(field + ".lower must contain values <= 0");
-  if ((upper.array() < 0.0).any())
-    throw std::invalid_argument(field + ".upper must contain values >= 0");
+  return !(lower.array() > 0.0).any() && !(upper.array() < 0.0).any();
 }
 
 bool allZero(const std::array<double, 6>& values)
@@ -85,10 +80,10 @@ bool allZero(const std::array<double, 6>& values)
   return std::all_of(values.begin(), values.end(), [](double value) { return value == 0.0; });
 }
 
-builtin_interfaces::msg::Duration durationToMsg(double time_from_start)
+bool toMsg(builtin_interfaces::msg::Duration& msg, double time_from_start)
 {
   if (time_from_start < 0.0)
-    throw std::invalid_argument("StateWaypoint.time_from_start must not be negative");
+    return false;
 
   double whole_seconds = std::floor(time_from_start);
   std::int64_t nanoseconds = static_cast<std::int64_t>(std::llround((time_from_start - whole_seconds) * 1.0e9));
@@ -98,21 +93,21 @@ builtin_interfaces::msg::Duration durationToMsg(double time_from_start)
     nanoseconds = 0;
   }
   if (whole_seconds > static_cast<double>(std::numeric_limits<std::int32_t>::max()))
-    throw std::invalid_argument("StateWaypoint.time_from_start exceeds builtin_interfaces/Duration range");
+    return false;
 
-  builtin_interfaces::msg::Duration msg;
   msg.sec = static_cast<std::int32_t>(whole_seconds);
   msg.nanosec = static_cast<std::uint32_t>(nanoseconds);
-  return msg;
+  return true;
 }
 
-double durationFromMsg(const builtin_interfaces::msg::Duration& msg)
+bool fromMsg(double& time_from_start, const builtin_interfaces::msg::Duration& msg)
 {
   if (msg.sec < 0)
-    throw std::invalid_argument("StateWaypoint.time_from_start must not be negative");
+    return false;
   if (msg.nanosec >= 1000000000U)
-    throw std::invalid_argument("StateWaypoint.time_from_start.nanosec must be less than 1000000000");
-  return static_cast<double>(msg.sec) + static_cast<double>(msg.nanosec) * 1.0e-9;
+    return false;
+  time_from_start = static_cast<double>(msg.sec) + static_cast<double>(msg.nanosec) * 1.0e-9;
+  return true;
 }
 
 std::string resolveProfile(const std::string& profile, const std::string& inherited_profile)
@@ -125,244 +120,287 @@ std::string resolveProfile(const std::string& profile, const std::string& inheri
 }
 }  // namespace
 
-instruction_msgs::ManipulatorInfo toMsg(const tesseract::common::ManipulatorInfo& info)
+bool toMsg(instruction_msgs::ManipulatorInfo& msg, const tesseract::common::ManipulatorInfo& info)
 {
   if (!info.manipulator_ik_solver.empty())
-    throw std::invalid_argument("ManipulatorInfo.manipulator_ik_solver is not "
-                                "represented by the ROS message");
+    return false;
   if (info.tcp_offset.index() != 1 || !std::get<1>(info.tcp_offset).isApprox(Eigen::Isometry3d::Identity()))
-    throw std::invalid_argument("ManipulatorInfo.tcp_offset is not represented by the ROS message");
+    return false;
 
-  instruction_msgs::ManipulatorInfo msg;
-  msg.manipulator = info.manipulator;
-  msg.working_frame = info.working_frame;
-  msg.tcp_frame = info.tcp_frame;
-  return msg;
+  instruction_msgs::ManipulatorInfo output;
+  output.manipulator = info.manipulator;
+  output.working_frame = info.working_frame;
+  output.tcp_frame = info.tcp_frame;
+  msg = std::move(output);
+  return true;
 }
 
-tesseract::common::ManipulatorInfo fromMsg(const instruction_msgs::ManipulatorInfo& msg)
+bool fromMsg(tesseract::common::ManipulatorInfo& info, const instruction_msgs::ManipulatorInfo& msg)
 {
-  tesseract::common::ManipulatorInfo info;
-  info.manipulator = msg.manipulator;
-  info.working_frame = msg.working_frame;
-  info.tcp_frame = msg.tcp_frame;
-  return info;
+  tesseract::common::ManipulatorInfo output;
+  output.manipulator = msg.manipulator;
+  output.working_frame = msg.working_frame;
+  output.tcp_frame = msg.tcp_frame;
+  info = std::move(output);
+  return true;
 }
 
-instruction_msgs::CartesianWaypoint toMsg(const command_language::CartesianWaypoint& waypoint)
+bool toMsg(instruction_msgs::CartesianWaypoint& msg, const command_language::CartesianWaypoint& waypoint)
 {
   const Eigen::VectorXd& lower = waypoint.getLowerTolerance();
   const Eigen::VectorXd& upper = waypoint.getUpperTolerance();
   if ((lower.size() != 0 || upper.size() != 0) && (lower.size() != 6 || upper.size() != 6))
-    throw std::invalid_argument("CartesianWaypoint tolerances must both be "
-                                "empty or contain six values");
-  validateToleranceSigns(lower, upper, "CartesianWaypoint.tolerances");
+    return false;
+  if (!validateToleranceSigns(lower, upper))
+    return false;
 
-  instruction_msgs::CartesianWaypoint msg;
-  msg.waypoint_name = waypoint.getName();
+  instruction_msgs::CartesianWaypoint output;
+  output.waypoint_name = waypoint.getName();
   const Eigen::Quaterniond rotation(waypoint.getTransform().linear());
   if (rotation.norm() <= std::numeric_limits<double>::epsilon())
-    throw std::invalid_argument("CartesianWaypoint.transform rotation must be nonzero");
-  if (!tesseract_rosutils::toMsg(msg.transform, waypoint.getTransform()))
-    throw std::invalid_argument("Failed to convert CartesianWaypoint.transform");
+    return false;
+  if (!tesseract_rosutils::toMsg(output.transform, waypoint.getTransform()))
+    return false;
   if (lower.size() == 6)
   {
-    std::copy_n(lower.data(), 6, msg.lower_tolerances.begin());
-    std::copy_n(upper.data(), 6, msg.upper_tolerances.begin());
+    std::copy_n(lower.data(), 6, output.lower_tolerances.begin());
+    std::copy_n(upper.data(), 6, output.upper_tolerances.begin());
   }
-  return msg;
+  msg = std::move(output);
+  return true;
 }
 
-command_language::CartesianWaypoint fromMsg(const instruction_msgs::CartesianWaypoint& msg)
+bool fromMsg(command_language::CartesianWaypoint& waypoint, const instruction_msgs::CartesianWaypoint& msg)
 {
   const Eigen::Quaterniond rotation(
       msg.transform.orientation.w, msg.transform.orientation.x, msg.transform.orientation.y, msg.transform.orientation.z);
   if (rotation.norm() <= std::numeric_limits<double>::epsilon())
-    throw std::invalid_argument("CartesianWaypoint.transform orientation must be nonzero");
+    return false;
   Eigen::Isometry3d transform;
   if (!tesseract_rosutils::fromMsg(transform, msg.transform))
-    throw std::invalid_argument("Failed to convert CartesianWaypoint.transform");
-  const Eigen::VectorXd lower = toEigenVector(msg.lower_tolerances);
-  const Eigen::VectorXd upper = toEigenVector(msg.upper_tolerances);
-  validateToleranceSigns(lower, upper, "CartesianWaypoint.tolerances");
+    return false;
+  Eigen::VectorXd lower;
+  Eigen::VectorXd upper;
+  if (!fromMsg(lower, msg.lower_tolerances) || !fromMsg(upper, msg.upper_tolerances))
+    return false;
+  if (!validateToleranceSigns(lower, upper))
+    return false;
 
-  command_language::CartesianWaypoint waypoint = (allZero(msg.lower_tolerances) && allZero(msg.upper_tolerances)) ?
-                                                     command_language::CartesianWaypoint(transform) :
-                                                     command_language::CartesianWaypoint(transform, lower, upper);
-  waypoint.setName(msg.waypoint_name);
-  return waypoint;
+  command_language::CartesianWaypoint output = (allZero(msg.lower_tolerances) && allZero(msg.upper_tolerances)) ?
+                                                   command_language::CartesianWaypoint(transform) :
+                                                   command_language::CartesianWaypoint(transform, lower, upper);
+  output.setName(msg.waypoint_name);
+  waypoint = std::move(output);
+  return true;
 }
 
-instruction_msgs::JointWaypoint toMsg(const command_language::JointWaypoint& waypoint)
+bool toMsg(instruction_msgs::JointWaypoint& msg, const command_language::JointWaypoint& waypoint)
 {
   const auto& names = waypoint.getNames();
   const auto expected_size = names.size();
-  validateJointNames(names, "JointWaypoint.joint_names");
-  validateRequiredJointVector(waypoint.getPosition(), expected_size, "JointWaypoint.position");
-  validateOptionalJointVector(waypoint.getLowerTolerance(), expected_size, "JointWaypoint.lower_tolerance");
-  validateOptionalJointVector(waypoint.getUpperTolerance(), expected_size, "JointWaypoint.upper_tolerance");
+  if (!validateJointNames(names) || !validateRequiredJointVector(waypoint.getPosition(), expected_size) ||
+      !validateOptionalJointVector(waypoint.getLowerTolerance(), expected_size) ||
+      !validateOptionalJointVector(waypoint.getUpperTolerance(), expected_size))
+    return false;
   if (waypoint.getLowerTolerance().size() != waypoint.getUpperTolerance().size())
-    throw std::invalid_argument("JointWaypoint tolerances must both be empty or match joint_names");
-  validateToleranceSigns(waypoint.getLowerTolerance(), waypoint.getUpperTolerance(), "JointWaypoint.tolerance");
+    return false;
+  if (!validateToleranceSigns(waypoint.getLowerTolerance(), waypoint.getUpperTolerance()))
+    return false;
   if (!waypoint.isConstrained())
-    throw std::invalid_argument("Unconstrained native JointWaypoint is not "
-                                "represented by the ROS message");
+    return false;
 
-  instruction_msgs::JointWaypoint msg;
-  msg.waypoint_name = waypoint.getName();
-  msg.joint_names = names;
-  msg.position = toStdVector(waypoint.getPosition());
-  msg.lower_tolerance = toStdVector(waypoint.getLowerTolerance());
-  msg.upper_tolerance = toStdVector(waypoint.getUpperTolerance());
-  return msg;
+  instruction_msgs::JointWaypoint output;
+  output.waypoint_name = waypoint.getName();
+  output.joint_names = names;
+  if (!toMsg(output.position, waypoint.getPosition()) ||
+      !toMsg(output.lower_tolerance, waypoint.getLowerTolerance()) ||
+      !toMsg(output.upper_tolerance, waypoint.getUpperTolerance()))
+    return false;
+  msg = std::move(output);
+  return true;
 }
 
-command_language::JointWaypoint fromMsg(const instruction_msgs::JointWaypoint& msg)
+bool fromMsg(command_language::JointWaypoint& waypoint, const instruction_msgs::JointWaypoint& msg)
 {
-  validateJointNames(msg.joint_names, "JointWaypoint.joint_names");
+  if (!validateJointNames(msg.joint_names))
+    return false;
   const auto expected_size = msg.joint_names.size();
   const Eigen::VectorXd position = tesseract_rosutils::toEigen(msg.position);
   const Eigen::VectorXd lower = tesseract_rosutils::toEigen(msg.lower_tolerance);
   const Eigen::VectorXd upper = tesseract_rosutils::toEigen(msg.upper_tolerance);
-  validateRequiredJointVector(position, expected_size, "JointWaypoint.position");
-  validateOptionalJointVector(lower, expected_size, "JointWaypoint.lower_tolerance");
-  validateOptionalJointVector(upper, expected_size, "JointWaypoint.upper_tolerance");
+  if (!validateRequiredJointVector(position, expected_size) || !validateOptionalJointVector(lower, expected_size) ||
+      !validateOptionalJointVector(upper, expected_size))
+    return false;
   if (lower.size() != upper.size())
-    throw std::invalid_argument("JointWaypoint tolerances must both be empty or match joint_names");
-  validateToleranceSigns(lower, upper, "JointWaypoint.tolerance");
+    return false;
+  if (!validateToleranceSigns(lower, upper))
+    return false;
 
-  command_language::JointWaypoint waypoint =
+  command_language::JointWaypoint output =
       lower.size() == 0 ? command_language::JointWaypoint(msg.joint_names, position) :
                           command_language::JointWaypoint(msg.joint_names, position, lower, upper);
-  waypoint.setName(msg.waypoint_name);
-  return waypoint;
+  output.setName(msg.waypoint_name);
+  waypoint = std::move(output);
+  return true;
 }
 
-instruction_msgs::StateWaypoint toMsg(const command_language::StateWaypoint& waypoint)
+bool toMsg(instruction_msgs::StateWaypoint& msg, const command_language::StateWaypoint& waypoint)
 {
   const auto& names = waypoint.getNames();
   const auto expected_size = names.size();
-  validateJointNames(names, "StateWaypoint.joint_names");
-  validateRequiredJointVector(waypoint.getPosition(), expected_size, "StateWaypoint.position");
-  validateOptionalJointVector(waypoint.getVelocity(), expected_size, "StateWaypoint.velocity");
-  validateOptionalJointVector(waypoint.getAcceleration(), expected_size, "StateWaypoint.acceleration");
-  validateOptionalJointVector(waypoint.getEffort(), expected_size, "StateWaypoint.effort");
+  if (!validateJointNames(names) || !validateRequiredJointVector(waypoint.getPosition(), expected_size) ||
+      !validateOptionalJointVector(waypoint.getVelocity(), expected_size) ||
+      !validateOptionalJointVector(waypoint.getAcceleration(), expected_size) ||
+      !validateOptionalJointVector(waypoint.getEffort(), expected_size))
+    return false;
 
-  instruction_msgs::StateWaypoint msg;
-  msg.waypoint_name = waypoint.getName();
-  msg.time_from_start = durationToMsg(waypoint.getTime());
-  msg.joint_names = names;
-  msg.position = toStdVector(waypoint.getPosition());
-  msg.velocity = toStdVector(waypoint.getVelocity());
-  msg.acceleration = toStdVector(waypoint.getAcceleration());
-  msg.effort = toStdVector(waypoint.getEffort());
-  return msg;
+  instruction_msgs::StateWaypoint output;
+  output.waypoint_name = waypoint.getName();
+  output.joint_names = names;
+  if (!toMsg(output.time_from_start, waypoint.getTime()) || !toMsg(output.position, waypoint.getPosition()) ||
+      !toMsg(output.velocity, waypoint.getVelocity()) || !toMsg(output.acceleration, waypoint.getAcceleration()) ||
+      !toMsg(output.effort, waypoint.getEffort()))
+    return false;
+  msg = std::move(output);
+  return true;
 }
 
-command_language::StateWaypoint fromMsg(const instruction_msgs::StateWaypoint& msg)
+bool fromMsg(command_language::StateWaypoint& waypoint, const instruction_msgs::StateWaypoint& msg)
 {
-  validateJointNames(msg.joint_names, "StateWaypoint.joint_names");
+  if (!validateJointNames(msg.joint_names))
+    return false;
   const auto expected_size = msg.joint_names.size();
   const Eigen::VectorXd position = tesseract_rosutils::toEigen(msg.position);
   const Eigen::VectorXd velocity = tesseract_rosutils::toEigen(msg.velocity);
   const Eigen::VectorXd acceleration = tesseract_rosutils::toEigen(msg.acceleration);
   const Eigen::VectorXd effort = tesseract_rosutils::toEigen(msg.effort);
-  validateRequiredJointVector(position, expected_size, "StateWaypoint.position");
-  validateOptionalJointVector(velocity, expected_size, "StateWaypoint.velocity");
-  validateOptionalJointVector(acceleration, expected_size, "StateWaypoint.acceleration");
-  validateOptionalJointVector(effort, expected_size, "StateWaypoint.effort");
+  if (!validateRequiredJointVector(position, expected_size) || !validateOptionalJointVector(velocity, expected_size) ||
+      !validateOptionalJointVector(acceleration, expected_size) ||
+      !validateOptionalJointVector(effort, expected_size))
+    return false;
+  double time_from_start;
+  if (!fromMsg(time_from_start, msg.time_from_start))
+    return false;
 
-  command_language::StateWaypoint waypoint(msg.joint_names, position);
-  waypoint.setName(msg.waypoint_name);
-  waypoint.setVelocity(velocity);
-  waypoint.setAcceleration(acceleration);
-  waypoint.setEffort(effort);
-  waypoint.setTime(durationFromMsg(msg.time_from_start));
-  return waypoint;
+  command_language::StateWaypoint output(msg.joint_names, position);
+  output.setName(msg.waypoint_name);
+  output.setVelocity(velocity);
+  output.setAcceleration(acceleration);
+  output.setEffort(effort);
+  output.setTime(time_from_start);
+  waypoint = std::move(output);
+  return true;
 }
 
-instruction_msgs::WaypointPoly toMsg(const command_language::WaypointPoly& waypoint)
+bool toMsg(instruction_msgs::WaypointPoly& msg, const command_language::WaypointPoly& waypoint)
 {
   if (waypoint.isNull())
-    throw std::invalid_argument("WaypointPoly must not be null");
+    return false;
 
-  instruction_msgs::WaypointPoly msg;
+  instruction_msgs::WaypointPoly output;
   if (waypoint.isCartesianWaypoint())
   {
     const auto& poly = waypoint.as<command_language::CartesianWaypointPoly>();
     if (poly.getType() != typeid(command_language::CartesianWaypoint))
-      throw std::invalid_argument("Unsupported concrete Tesseract Cartesian waypoint type");
-    msg.cartesian.push_back(toMsg(poly.as<command_language::CartesianWaypoint>()));
+      return false;
+    instruction_msgs::CartesianWaypoint converted;
+    if (!toMsg(converted, poly.as<command_language::CartesianWaypoint>()))
+      return false;
+    output.cartesian.push_back(std::move(converted));
   }
   else if (waypoint.isJointWaypoint())
   {
     const auto& poly = waypoint.as<command_language::JointWaypointPoly>();
     if (poly.getType() != typeid(command_language::JointWaypoint))
-      throw std::invalid_argument("Unsupported concrete Tesseract joint waypoint type");
-    msg.joint.push_back(toMsg(poly.as<command_language::JointWaypoint>()));
+      return false;
+    instruction_msgs::JointWaypoint converted;
+    if (!toMsg(converted, poly.as<command_language::JointWaypoint>()))
+      return false;
+    output.joint.push_back(std::move(converted));
   }
   else if (waypoint.isStateWaypoint())
   {
     const auto& poly = waypoint.as<command_language::StateWaypointPoly>();
     if (poly.getType() != typeid(command_language::StateWaypoint))
-      throw std::invalid_argument("Unsupported concrete Tesseract state waypoint type");
-    msg.state.push_back(toMsg(poly.as<command_language::StateWaypoint>()));
+      return false;
+    instruction_msgs::StateWaypoint converted;
+    if (!toMsg(converted, poly.as<command_language::StateWaypoint>()))
+      return false;
+    output.state.push_back(std::move(converted));
   }
   else
   {
-    throw std::invalid_argument("Unsupported Tesseract waypoint category");
+    return false;
   }
-  return msg;
+  msg = std::move(output);
+  return true;
 }
 
-command_language::WaypointPoly fromMsg(const instruction_msgs::WaypointPoly& msg)
+bool fromMsg(command_language::WaypointPoly& waypoint, const instruction_msgs::WaypointPoly& msg)
 {
   const std::size_t alternative_count = msg.cartesian.size() + msg.joint.size() + msg.state.size();
   if (alternative_count != 1)
-    throw std::invalid_argument("WaypointPoly must contain exactly one waypoint alternative");
+    return false;
 
   if (!msg.cartesian.empty())
-    return command_language::WaypointPoly(fromMsg(msg.cartesian.front()));
+  {
+    command_language::CartesianWaypoint converted;
+    if (!fromMsg(converted, msg.cartesian.front()))
+      return false;
+    waypoint = command_language::WaypointPoly(std::move(converted));
+    return true;
+  }
   if (!msg.joint.empty())
-    return command_language::WaypointPoly(fromMsg(msg.joint.front()));
-  return command_language::WaypointPoly(fromMsg(msg.state.front()));
+  {
+    command_language::JointWaypoint converted;
+    if (!fromMsg(converted, msg.joint.front()))
+      return false;
+    waypoint = command_language::WaypointPoly(std::move(converted));
+    return true;
+  }
+
+  command_language::StateWaypoint converted;
+  if (!fromMsg(converted, msg.state.front()))
+    return false;
+  waypoint = command_language::WaypointPoly(std::move(converted));
+  return true;
 }
 
-instruction_msgs::MoveInstruction toMsg(const command_language::MoveInstructionPoly& instruction)
+bool toMsg(instruction_msgs::MoveInstruction& msg, const command_language::MoveInstructionPoly& instruction)
 {
   if (instruction.isNull())
-    throw std::invalid_argument("MoveInstruction must not be null");
+    return false;
   if (!instruction.getProfileOverrides().empty() || !instruction.getPathProfileOverrides().empty())
-    throw std::invalid_argument("MoveInstruction profile overrides are not "
-                                "represented by the ROS message");
+    return false;
 
-  instruction_msgs::MoveInstruction msg;
+  instruction_msgs::MoveInstruction output;
   switch (instruction.getMoveType())
   {
     case command_language::MoveInstructionType::FREESPACE:
-      msg.move_type = instruction_msgs::MoveInstruction::FREESPACE;
+      output.move_type = instruction_msgs::MoveInstruction::FREESPACE;
       if (!instruction.getPathProfile().empty())
-        throw std::invalid_argument("Freespace MoveInstruction path_profile is "
-                                    "not represented by the ROS message");
+        return false;
       break;
     case command_language::MoveInstructionType::LINEAR:
-      msg.move_type = instruction_msgs::MoveInstruction::LINEAR;
+      output.move_type = instruction_msgs::MoveInstruction::LINEAR;
       if (instruction.getPathProfile() != instruction.getProfile())
-        throw std::invalid_argument("Linear MoveInstruction has a path_profile "
-                                    "that cannot be represented");
+        return false;
       break;
     default:
-      throw std::invalid_argument("Unsupported native MoveInstructionType");
+      return false;
   }
 
-  msg.waypoint = toMsg(instruction.getWaypoint());
-  msg.manipulator_info = toMsg(instruction.getManipulatorInfo());
-  msg.profile = instruction.getProfile();
-  return msg;
+  if (!toMsg(output.waypoint, instruction.getWaypoint()) ||
+      !toMsg(output.manipulator_info, instruction.getManipulatorInfo()))
+    return false;
+  output.profile = instruction.getProfile();
+  msg = std::move(output);
+  return true;
 }
 
-command_language::MoveInstructionPoly fromMsg(const instruction_msgs::MoveInstruction& msg,
-                                              const std::string& inherited_profile)
+bool fromMsg(command_language::MoveInstructionPoly& instruction,
+             const instruction_msgs::MoveInstruction& msg,
+             const std::string& inherited_profile)
 {
   command_language::MoveInstructionType move_type;
   switch (msg.move_type)
@@ -374,51 +412,69 @@ command_language::MoveInstructionPoly fromMsg(const instruction_msgs::MoveInstru
       move_type = command_language::MoveInstructionType::LINEAR;
       break;
     default:
-      throw std::invalid_argument("Unknown MoveInstruction.move_type: " + std::to_string(msg.move_type));
+      return false;
   }
 
-  command_language::MoveInstruction instruction(
-      fromMsg(msg.waypoint), move_type, resolveProfile(msg.profile, inherited_profile), fromMsg(msg.manipulator_info));
-  return command_language::MoveInstructionPoly(instruction);
+  command_language::WaypointPoly waypoint;
+  tesseract::common::ManipulatorInfo manipulator_info;
+  if (!fromMsg(waypoint, msg.waypoint) || !fromMsg(manipulator_info, msg.manipulator_info))
+    return false;
+
+  command_language::MoveInstruction output(
+      waypoint, move_type, resolveProfile(msg.profile, inherited_profile), manipulator_info);
+  instruction = command_language::MoveInstructionPoly(std::move(output));
+  return true;
 }
 
-instruction_msgs::CompositeInstruction toMsg(const command_language::CompositeInstruction& instruction)
+bool toMsg(instruction_msgs::CompositeInstruction& msg, const command_language::CompositeInstruction& instruction)
 {
   if (instruction.empty())
-    throw std::invalid_argument("CompositeInstruction must contain at least one instruction");
+    return false;
   if (instruction.getOrder() != command_language::CompositeInstructionOrder::ORDERED)
-    throw std::invalid_argument("Only ordered CompositeInstruction programs "
-                                "are represented by the ROS message");
+    return false;
   if (!instruction.getProfileOverrides().empty())
-    throw std::invalid_argument("CompositeInstruction profile overrides are "
-                                "not represented by the ROS message");
+    return false;
   if (!instruction.getUserData().empty())
-    throw std::invalid_argument("CompositeInstruction user data is not represented by the ROS message");
+    return false;
 
-  instruction_msgs::CompositeInstruction msg;
-  msg.profile = instruction.getProfile();
-  msg.manipulator_info = toMsg(instruction.getManipulatorInfo());
-  msg.instructions.reserve(instruction.size());
+  instruction_msgs::CompositeInstruction output;
+  output.profile = instruction.getProfile();
+  if (!toMsg(output.manipulator_info, instruction.getManipulatorInfo()))
+    return false;
+  output.instructions.reserve(instruction.size());
   for (const auto& child : instruction)
   {
     if (!child.isMoveInstruction())
-      throw std::invalid_argument("CompositeInstruction may contain only MoveInstruction elements");
-    msg.instructions.push_back(toMsg(child.as<command_language::MoveInstructionPoly>()));
+      return false;
+    instruction_msgs::MoveInstruction converted;
+    if (!toMsg(converted, child.as<command_language::MoveInstructionPoly>()))
+      return false;
+    output.instructions.push_back(std::move(converted));
   }
-  return msg;
+  msg = std::move(output);
+  return true;
 }
 
-command_language::CompositeInstruction fromMsg(const instruction_msgs::CompositeInstruction& msg)
+bool fromMsg(command_language::CompositeInstruction& instruction, const instruction_msgs::CompositeInstruction& msg)
 {
   if (msg.instructions.empty())
-    throw std::invalid_argument("CompositeInstruction.instructions must not be empty");
+    return false;
 
   const std::string profile = resolveProfile(msg.profile, "");
-  command_language::CompositeInstruction instruction(
-      profile, fromMsg(msg.manipulator_info), command_language::CompositeInstructionOrder::ORDERED);
-  instruction.reserve(msg.instructions.size());
+  tesseract::common::ManipulatorInfo manipulator_info;
+  if (!fromMsg(manipulator_info, msg.manipulator_info))
+    return false;
+  command_language::CompositeInstruction output(
+      profile, manipulator_info, command_language::CompositeInstructionOrder::ORDERED);
+  output.reserve(msg.instructions.size());
   for (const auto& child : msg.instructions)
-    instruction.emplace_back(fromMsg(child, profile));
-  return instruction;
+  {
+    command_language::MoveInstructionPoly converted;
+    if (!fromMsg(converted, child, profile))
+      return false;
+    output.emplace_back(std::move(converted));
+  }
+  instruction = std::move(output);
+  return true;
 }
 }  // namespace tesseract_planning_conversions

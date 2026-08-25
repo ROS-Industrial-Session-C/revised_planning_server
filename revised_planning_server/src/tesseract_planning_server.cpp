@@ -299,16 +299,13 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
     return;
   }
 
-  tesseract::common::AnyPoly planning_input;
-  try
+  tesseract::command_language::CompositeInstruction program;
+  if (!tesseract_planning_conversions::fromMsg(program, request.program))
   {
-    planning_input = tesseract::common::AnyPoly(tesseract_planning_conversions::fromMsg(request.program));
-  }
-  catch (const std::exception& e)
-  {
-    finish_with_failure(std::string("Failed to convert structured planning program: ") + e.what());
+    finish_with_failure("Failed to convert structured planning program");
     return;
   }
+  tesseract::common::AnyPoly planning_input(std::move(program));
 
   tesseract::environment::Environment::Ptr env = environment_cache_->getCachedEnvironment();
   if (env == nullptr)

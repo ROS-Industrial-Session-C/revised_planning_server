@@ -11,10 +11,10 @@ Both conversion directions are provided where listed:
 
 The package contains two instruction-conversion implementations. The
 prioritized `cpp_ros_conversion` implementation reports success with `bool`
-and writes to output parameters. The implementation declared in
-`instruction_conversions.hpp` returns converted values and throws
-`std::invalid_argument` for invalid or unrepresentable input. Profile
-conversions also use the return-value/exception API.
+and writes to output parameters. The complete structured implementation
+declared in `instruction_conversions.hpp` now follows the same output-parameter
+and `bool` result pattern. Profile conversions continue to use the
+return-value/exception API.
 
 ## Conversion inventory
 
@@ -204,11 +204,13 @@ silently discarding native Tesseract state.
 ```cpp
 #include <tesseract_planning_conversions/instruction_conversions.hpp>
 
-const auto native_program =
-    tesseract_planning_conversions::fromMsg(request.program);
+tesseract::command_language::CompositeInstruction native_program;
+if (!tesseract_planning_conversions::fromMsg(native_program, request.program))
+  return false;
 
-const auto normalized_message =
-    tesseract_planning_conversions::toMsg(native_program);
+tesseract_planning_instruction_msgs::msg::CompositeInstruction normalized_message;
+if (!tesseract_planning_conversions::toMsg(normalized_message, native_program))
+  return false;
 ```
 
 Profile dictionaries use the companion header:
