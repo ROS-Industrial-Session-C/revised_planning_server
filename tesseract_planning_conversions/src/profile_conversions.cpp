@@ -1,8 +1,9 @@
 #include <tesseract_planning_conversions/profile_conversions.hpp>
 
+#include <tesseract_rosutils/conversions.h>
+
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdint>
 #include <set>
 #include <stdexcept>
@@ -16,19 +17,6 @@ namespace tesseract_planning_conversions
 namespace
 {
 namespace profile_msgs = tesseract_planning_profile_msgs::msg;
-
-void requireFinite(double value, const std::string& field)
-{
-  if (!std::isfinite(value))
-    throw std::invalid_argument(field + " must be finite");
-}
-
-template <typename Container>
-void requireFinite(const Container& values, const std::string& field)
-{
-  for (const double value : values)
-    requireFinite(value, field);
-}
 
 std::pair<std::string, std::string> normalizePair(const std::string& first,
                                                   const std::string& second,
@@ -44,9 +32,8 @@ std::pair<std::string, std::string> normalizePair(const std::string& first,
   return (first < second) ? std::make_pair(first, second) : std::make_pair(second, first);
 }
 
-std::vector<double> toStdVector(const Eigen::VectorXd& values, const std::string& field)
+std::vector<double> toStdVector(const Eigen::VectorXd& values)
 {
-  requireFinite(values, field);
   std::vector<double> output(static_cast<std::size_t>(values.size()));
   if (!output.empty())
     std::copy_n(values.data(), values.size(), output.begin());
@@ -65,20 +52,11 @@ std::size_t getProfileRank(const tesseract::common::Profile& profile)
   throw std::invalid_argument("Unsupported profile type in ProfileDictionary");
 }
 
-Eigen::VectorXd toEigenVector(const std::vector<double>& values, const std::string& field)
-{
-  requireFinite(values, field);
-  Eigen::VectorXd output(static_cast<Eigen::Index>(values.size()));
-  std::copy(values.begin(), values.end(), output.data());
-  return output;
-}
-
 std::array<double, 6> toCartesianArray(const Eigen::VectorXd& values, const std::string& field)
 {
   if (values.size() != 1 && values.size() != 6)
     throw std::invalid_argument(field + " must contain one or six values");
 
-  requireFinite(values, field);
   std::array<double, 6> output{};
   if (values.size() == 1)
   {
@@ -93,9 +71,8 @@ std::array<double, 6> toCartesianArray(const Eigen::VectorXd& values, const std:
   return output;
 }
 
-Eigen::VectorXd toCartesianVector(const std::array<double, 6>& values, const std::string& field)
+Eigen::VectorXd toCartesianVector(const std::array<double, 6>& values)
 {
-  requireFinite(values, field);
   Eigen::VectorXd output(6);
   std::copy(values.begin(), values.end(), output.data());
   return output;
@@ -322,9 +299,9 @@ fromMsg(const profile_msgs::TrajOptCartesianWaypointConfig& msg)
   tesseract::motion_planners::TrajOptCartesianWaypointConfig config;
   config.enabled = msg.enabled;
   config.use_tolerance_override = msg.use_tolerance_override;
-  config.lower_tolerance = toCartesianVector(msg.lower_tolerance, "cartesian lower_tolerance");
-  config.upper_tolerance = toCartesianVector(msg.upper_tolerance, "cartesian upper_tolerance");
-  config.coeff = toCartesianVector(msg.coeff, "cartesian coeff");
+  config.lower_tolerance = toCartesianVector(msg.lower_tolerance);
+  config.upper_tolerance = toCartesianVector(msg.upper_tolerance);
+  config.coeff = toCartesianVector(msg.coeff);
   return config;
 }
 
@@ -334,9 +311,9 @@ toMsg(const tesseract::motion_planners::TrajOptJointWaypointConfig& config)
   profile_msgs::TrajOptJointWaypointConfig msg;
   msg.enabled = config.enabled;
   msg.use_tolerance_override = config.use_tolerance_override;
-  msg.lower_tolerance = toStdVector(config.lower_tolerance, "joint lower_tolerance");
-  msg.upper_tolerance = toStdVector(config.upper_tolerance, "joint upper_tolerance");
-  msg.coeff = toStdVector(config.coeff, "joint coeff");
+  msg.lower_tolerance = toStdVector(config.lower_tolerance);
+  msg.upper_tolerance = toStdVector(config.upper_tolerance);
+  msg.coeff = toStdVector(config.coeff);
   return msg;
 }
 
@@ -346,9 +323,9 @@ fromMsg(const profile_msgs::TrajOptJointWaypointConfig& msg)
   tesseract::motion_planners::TrajOptJointWaypointConfig config;
   config.enabled = msg.enabled;
   config.use_tolerance_override = msg.use_tolerance_override;
-  config.lower_tolerance = toEigenVector(msg.lower_tolerance, "joint lower_tolerance");
-  config.upper_tolerance = toEigenVector(msg.upper_tolerance, "joint upper_tolerance");
-  config.coeff = toEigenVector(msg.coeff, "joint coeff");
+  config.lower_tolerance = tesseract_rosutils::toEigen(msg.lower_tolerance);
+  config.upper_tolerance = tesseract_rosutils::toEigen(msg.upper_tolerance);
+  config.coeff = tesseract_rosutils::toEigen(msg.coeff);
   return config;
 }
 
@@ -356,11 +333,9 @@ profile_msgs::CollisionCoeffData toMsg(const trajopt_common::CollisionCoeffData&
 {
   profile_msgs::CollisionCoeffData msg;
   msg.default_coefficient = config.getDefaultCollisionCoeff();
-  requireFinite(msg.default_coefficient, "default collision coefficient");
 
   for (const auto& [pair, coefficient] : config.getCollisionCoeffPairData())
   {
-    requireFinite(coefficient, "pair collision coefficient");
     profile_msgs::CollisionCoefficientPair pair_msg;
     pair_msg.first_link = pair.first;
     pair_msg.second_link = pair.second;
@@ -378,7 +353,6 @@ profile_msgs::CollisionCoeffData toMsg(const trajopt_common::CollisionCoeffData&
 
 trajopt_common::CollisionCoeffData fromMsg(const profile_msgs::CollisionCoeffData& msg)
 {
-  requireFinite(msg.default_coefficient, "default collision coefficient");
   trajopt_common::CollisionCoeffData config(msg.default_coefficient);
   std::set<std::pair<std::string, std::string>> seen;
 
@@ -387,7 +361,6 @@ trajopt_common::CollisionCoeffData fromMsg(const profile_msgs::CollisionCoeffDat
     const auto pair = normalizePair(pair_msg.first_link, pair_msg.second_link, "collision coefficient pair");
     if (!seen.insert(pair).second)
       throw std::invalid_argument("Duplicate collision coefficient pair: " + pair.first + ", " + pair.second);
-    requireFinite(pair_msg.coefficient, "pair collision coefficient");
     config.setCollisionCoeff(pair.first, pair.second, pair_msg.coefficient);
   }
   return config;
@@ -402,14 +375,12 @@ profile_msgs::ContactManagerConfig toMsg(const tesseract::collision::ContactMana
   // whereas [0.0] explicitly overrides the default margin with zero.
   if (config.default_margin.has_value())
   {
-    requireFinite(config.default_margin.value(), "default collision margin");
     msg.default_margin.push_back(config.default_margin.value());
   }
 
   msg.pair_margin_override_type = toPairMarginOverride(config.pair_margin_override_type);
   for (const auto& [pair, margin] : config.pair_margin_data.getCollisionMargins())
   {
-    requireFinite(margin, "pair collision margin");
     profile_msgs::CollisionMarginPair pair_msg;
     pair_msg.first_link = pair.first;
     pair_msg.second_link = pair.second;
@@ -454,7 +425,6 @@ tesseract::collision::ContactManagerConfig fromMsg(const profile_msgs::ContactMa
   tesseract::collision::ContactManagerConfig config;
   if (!msg.default_margin.empty())
   {
-    requireFinite(msg.default_margin.front(), "default collision margin");
     config.default_margin = msg.default_margin.front();
   }
 
@@ -465,7 +435,6 @@ tesseract::collision::ContactManagerConfig fromMsg(const profile_msgs::ContactMa
     const auto pair = normalizePair(pair_msg.first_link, pair_msg.second_link, "collision margin pair");
     if (!seen_margins.insert(pair).second)
       throw std::invalid_argument("Duplicate collision margin pair: " + pair.first + ", " + pair.second);
-    requireFinite(pair_msg.margin, "pair collision margin");
     config.pair_margin_data.setCollisionMargin(pair.first, pair.second, pair_msg.margin);
   }
 
@@ -527,7 +496,6 @@ tesseract::collision::ContactRequest fromMsg(const profile_msgs::ContactRequest&
 
 profile_msgs::CollisionCheckConfig toMsg(const tesseract::collision::CollisionCheckConfig& config)
 {
-  requireFinite(config.longest_valid_segment_length, "longest_valid_segment_length");
   if (config.longest_valid_segment_length <= 0)
     throw std::invalid_argument("longest_valid_segment_length must be positive");
 
@@ -542,7 +510,6 @@ profile_msgs::CollisionCheckConfig toMsg(const tesseract::collision::CollisionCh
 
 tesseract::collision::CollisionCheckConfig fromMsg(const profile_msgs::CollisionCheckConfig& msg)
 {
-  requireFinite(msg.longest_valid_segment_length, "longest_valid_segment_length");
   if (msg.longest_valid_segment_length <= 0)
     throw std::invalid_argument("longest_valid_segment_length must be positive");
 
@@ -557,7 +524,6 @@ tesseract::collision::CollisionCheckConfig fromMsg(const profile_msgs::Collision
 
 profile_msgs::TrajOptCollisionConfig toMsg(const trajopt_common::TrajOptCollisionConfig& config)
 {
-  requireFinite(config.collision_margin_buffer, "collision_margin_buffer");
   if (config.collision_margin_buffer < 0)
     throw std::invalid_argument("collision_margin_buffer must not be negative");
   if (config.max_num_cnt <= 0)
@@ -575,7 +541,6 @@ profile_msgs::TrajOptCollisionConfig toMsg(const trajopt_common::TrajOptCollisio
 
 trajopt_common::TrajOptCollisionConfig fromMsg(const profile_msgs::TrajOptCollisionConfig& msg)
 {
-  requireFinite(msg.collision_margin_buffer, "collision_margin_buffer");
   if (msg.collision_margin_buffer < 0)
     throw std::invalid_argument("collision_margin_buffer must not be negative");
   if (msg.max_num_cnt <= 0)
@@ -620,13 +585,12 @@ toMsg(const tesseract::motion_planners::TrajOptDefaultCompositeProfile& profile)
   msg.collision_cost_config = toMsg(profile.collision_cost_config);
   msg.collision_constraint_config = toMsg(profile.collision_constraint_config);
   msg.smooth_velocities = profile.smooth_velocities;
-  msg.velocity_coeff = toStdVector(profile.velocity_coeff, "velocity_coeff");
+  msg.velocity_coeff = toStdVector(profile.velocity_coeff);
   msg.smooth_accelerations = profile.smooth_accelerations;
-  msg.acceleration_coeff = toStdVector(profile.acceleration_coeff, "acceleration_coeff");
+  msg.acceleration_coeff = toStdVector(profile.acceleration_coeff);
   msg.smooth_jerks = profile.smooth_jerks;
-  msg.jerk_coeff = toStdVector(profile.jerk_coeff, "jerk_coeff");
+  msg.jerk_coeff = toStdVector(profile.jerk_coeff);
   msg.avoid_singularity = profile.avoid_singularity;
-  requireFinite(profile.avoid_singularity_coeff, "avoid_singularity_coeff");
   msg.avoid_singularity_coeff = profile.avoid_singularity_coeff;
   return msg;
 }
@@ -634,16 +598,15 @@ toMsg(const tesseract::motion_planners::TrajOptDefaultCompositeProfile& profile)
 std::shared_ptr<tesseract::motion_planners::TrajOptDefaultCompositeProfile>
 fromMsg(const profile_msgs::TrajOptDefaultCompositeProfile& msg)
 {
-  requireFinite(msg.avoid_singularity_coeff, "avoid_singularity_coeff");
   auto profile = std::make_shared<tesseract::motion_planners::TrajOptDefaultCompositeProfile>();
   profile->collision_cost_config = fromMsg(msg.collision_cost_config);
   profile->collision_constraint_config = fromMsg(msg.collision_constraint_config);
   profile->smooth_velocities = msg.smooth_velocities;
-  profile->velocity_coeff = toEigenVector(msg.velocity_coeff, "velocity_coeff");
+  profile->velocity_coeff = tesseract_rosutils::toEigen(msg.velocity_coeff);
   profile->smooth_accelerations = msg.smooth_accelerations;
-  profile->acceleration_coeff = toEigenVector(msg.acceleration_coeff, "acceleration_coeff");
+  profile->acceleration_coeff = tesseract_rosutils::toEigen(msg.acceleration_coeff);
   profile->smooth_jerks = msg.smooth_jerks;
-  profile->jerk_coeff = toEigenVector(msg.jerk_coeff, "jerk_coeff");
+  profile->jerk_coeff = tesseract_rosutils::toEigen(msg.jerk_coeff);
   profile->avoid_singularity = msg.avoid_singularity;
   profile->avoid_singularity_coeff = msg.avoid_singularity_coeff;
   return profile;
