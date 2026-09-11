@@ -11,9 +11,11 @@
 #include <tesseract/command_language/cereal_serialization.h>
 
 #include "tesseract_planning_conversions/cpp_ros_conversion.h"
+#include "tesseract_planning_conversions/trajectory_conversions.hpp"
 
 #include <tesseract_planning_instruction_msgs/srv/instruction_conversion_ros_to_tesseract.hpp>
 #include <tesseract_planning_instruction_msgs/srv/instruction_conversion_tesseract_to_ros.hpp>
+#include <tesseract_planning_instruction_msgs/srv/trajectory_conversion_ros_to_tesseract.hpp>
 
 
 bool ros2tesseract(std::string& xml_string, const std::vector<tesseract_planning_instruction_msgs::msg::MoveInstruction>& instruction_messages) {
@@ -95,6 +97,22 @@ int main(int argc, char** argv) {
             tesseract2ros(response->instructions, request->instruction_anypoly_xml);
         }
     );
+    auto service_trajectory_ros2tesseract =
+        node->create_service<tesseract_planning_instruction_msgs::srv::TrajectoryConversionRosToTesseract>(
+            "/trajectory_conversion/ros_to_tesseract",
+            [](const std::shared_ptr<
+                   tesseract_planning_instruction_msgs::srv::TrajectoryConversionRosToTesseract::Request>& request,
+               const std::shared_ptr<
+                   tesseract_planning_instruction_msgs::srv::TrajectoryConversionRosToTesseract::Response>& response) {
+                response->successful = tesseract_planning_conversions::toMsg(response->trajectory,
+                                                                              request->trajectory,
+                                                                              request->initial_state,
+                                                                              request->monitor_namespace,
+                                                                              request->description,
+                                                                              response->status_message);
+                if (response->successful)
+                    response->status_message = "Trajectory converted successfully";
+            });
 
     RCUTILS_LOG_INFO("Conversion ready");
     rclcpp::spin(node);

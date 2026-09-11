@@ -16,7 +16,9 @@
   <depend>tesseract_planning_instruction_msgs</depend>
   <depend>tesseract_planning_profile_msgs</depend>
   <depend>tesseract_rosutils</depend>
+  <depend>tesseract_msgs</depend>
   <depend>trajopt_common</depend>
+  <depend>trajectory_msgs</depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
 

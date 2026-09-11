@@ -85,16 +85,13 @@ use the prioritized `cpp_ros_conversion` implementation.
 |---|---|---|---|
 | `/instruction_conversion/ros_to_tesseract` | `MoveInstruction[] instructions` | `string instruction_anypoly_xml` | Structured ROS move instructions to an AnyPoly-wrapped native `CompositeInstruction` XML archive |
 | `/instruction_conversion/tesseract_to_ros` | `string instruction_anypoly_xml` | `MoveInstruction[] instructions` | AnyPoly-wrapped native `CompositeInstruction` XML archive to flattened structured ROS move instructions |
+| `/trajectory_conversion/ros_to_tesseract` | Standard joint trajectory, initial state, monitor namespace, and description | Complete `tesseract_msgs/Trajectory` plus status | Standard ROS trajectory to the native Tesseract Workbench format with a fresh UUID |
 
 ### Not currently provided by this package
 
-The following conversions and services have been discussed but do not yet
-exist in `tesseract_planning_conversions`:
+The following conversion service has been discussed but does not yet exist in
+`tesseract_planning_conversions`:
 
-- `trajectory_msgs::msg::JointTrajectory` to
-  `tesseract_msgs::msg::Trajectory`; See Issue #4
-allowing direct conversion to a Workbench trajectory message;
-- `/trajectory_conversion/ros_to_tesseract`;
 - a service returning XML serialized directly as a native
   `CompositeInstruction` rather than an `AnyPoly` wrapper.
 

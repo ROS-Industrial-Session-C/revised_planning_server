@@ -14,10 +14,13 @@ find_package(tesseract_planning_instruction_msgs REQUIRED)
 find_package(tesseract_planning_profile_msgs REQUIRED)
 find_package(tesseract_rosutils REQUIRED)
 find_package(trajopt_common REQUIRED)
+find_package(tesseract_msgs REQUIRED)
+find_package(trajectory_msgs REQUIRED)
 
 add_library(${PROJECT_NAME} SHARED
   src/instruction_conversions.cpp
   src/profile_conversions.cpp
+  src/trajectory_conversions.cpp
 )
 target_compile_definitions(${PROJECT_NAME}
   PRIVATE TESSERACT_PLANNING_CONVERSIONS_BUILDING_LIBRARY
@@ -39,8 +42,10 @@ target_link_libraries(${PROJECT_NAME}
 )
 
 ament_target_dependencies(${PROJECT_NAME}
+  tesseract_msgs
   tesseract_planning_instruction_msgs
   tesseract_planning_profile_msgs
+  trajectory_msgs
 )
 
 install(
@@ -65,6 +70,8 @@ add_executable(instruction_conversion_service
 target_link_libraries(instruction_conversion_service
         PUBLIC
         rclcpp::rclcpp
+
+        ${PROJECT_NAME}
 
         tesseract::command_language
         tesseract::common
@@ -105,6 +112,11 @@ if(BUILD_TESTING)
     test/test_instruction_conversions.cpp
   )
   target_link_libraries(test_instruction_conversions ${PROJECT_NAME})
+
+  ament_add_gtest(test_trajectory_conversions
+    test/test_trajectory_conversions.cpp
+  )
+  target_link_libraries(test_trajectory_conversions ${PROJECT_NAME})
 endif()
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
@@ -114,7 +126,9 @@ ament_export_dependencies(
   tesseract_planning_instruction_msgs
   tesseract_planning_profile_msgs
   tesseract_rosutils
+  tesseract_msgs
   trajopt_common
+  trajectory_msgs
 )
 
 ament_package()
