@@ -325,10 +325,14 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
   publish_feedback(StructuredMotionPlan::Feedback::STAGE_PLANNING);
 
   tesseract::task_composer::TaskComposerFuture::UPtr plan_future;
+  tesseract::common::Stopwatch stopwatch;
+  std::size_t trajectory_point_count{ 0 };
   try
   {
+    stopwatch.start();
     plan_future = planning_server_->run(request.task_name, std::move(data), request.dotgraph, executor_name);
     plan_future->wait();
+    stopwatch.stop();
 
     if (request.dotgraph)
       result->response.dotgraph = planning_server_->getTask(plan_future->context->name)
@@ -359,6 +363,7 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
     if (trajectory.empty())
       throw std::runtime_error("Task Composer returned an empty trajectory");
 
+    trajectory_point_count = trajectory.size();
     result->response.trajectory = tesseract_rosutils::toMsg(trajectory, initial_state);
     result->response.successful = true;
     result->response.status_string = "Planning completed successfully";
@@ -378,7 +383,12 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
     return;
   }
 
-  RCLCPP_INFO(node_->get_logger(), "Tesseract Planning Server Finished Structured Request!");
+  RCLCPP_INFO(node_->get_logger(),
+              "Structured planning succeeded: task='%s', executor='%s', duration=%.3f seconds, trajectory points=%zu",
+              request.task_name.c_str(),
+              executor_name.c_str(),
+              stopwatch.elapsedSeconds(),
+              trajectory_point_count);
   goal_handle->succeed(result);
 }
 
