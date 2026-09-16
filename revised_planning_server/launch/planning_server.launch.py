@@ -1,4 +1,5 @@
 import os
+import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -14,10 +15,37 @@ def _share_file(package_name, relative_path):
     return os.path.join(get_package_share_directory(package_name), relative_path)
 
 
-def _launch_setup(context):
-    playground_share = get_package_share_directory(
-        'tesseract_ros2_planning_playground'
+def _load_semantic_description(semantic_file):
+    root = ET.parse(semantic_file).getroot()
+    root.insert(
+        0,
+        ET.Element(
+            'contact_managers_plugin_config',
+            {
+                'filename': (
+                    'package://tesseract/support/urdf/'
+                    'contact_manager_plugins.yaml'
+                )
+            },
+        ),
     )
+    root.insert(
+        0,
+        ET.Element(
+            'kinematics_plugin_config',
+            {
+                'filename': (
+                    'package://revised_planning_server/config/'
+                    'tesseract_kinematics_plugins.yaml'
+                )
+            },
+        ),
+    )
+    return ET.tostring(root, encoding='unicode')
+
+
+def _launch_setup(context):
+    server_share = get_package_share_directory('revised_planning_server')
     description_file = _share_file(
         'simple_ur_cell_moveit_config', 'config/simple_ur_cell.urdf.xacro'
     )
@@ -25,13 +53,10 @@ def _launch_setup(context):
         'simple_ur_cell_moveit_config', 'config/ros2_controllers.yaml'
     )
     initial_positions_file = os.path.join(
-        playground_share, 'config', 'initial_positions.yaml'
+        server_share, 'config', 'initial_positions.yaml'
     )
-    semantic_file = os.path.join(
-        playground_share, 'config', 'simple_ur_cell.srdf'
-    )
-    client_config = os.path.join(
-        playground_share, 'config', 'planning_client.yaml'
+    semantic_file = _share_file(
+        'simple_ur_cell_moveit_config', 'config/simple_ur_cell.srdf'
     )
     task_composer_config = _share_file(
         'tesseract_planning', 'task_composer/config/task_composer_plugins.yaml'
@@ -53,13 +78,11 @@ def _launch_setup(context):
             robot_description_content, value_type=str
         )
     }
-    with open(semantic_file, encoding='utf-8') as stream:
-        robot_description_semantic = {
-            'robot_description_semantic': stream.read()
-        }
+    robot_description_semantic = {
+        'robot_description_semantic': _load_semantic_description(semantic_file)
+    }
 
     start_control = IfCondition(LaunchConfiguration('start_control'))
-    send_request = IfCondition(LaunchConfiguration('send_request'))
 
     return [
         Node(
@@ -106,7 +129,7 @@ def _launch_setup(context):
                 robot_description,
                 robot_description_semantic,
                 {
-                    'monitor_namespace': 'tesseract_ros2_planning_playground',
+                    'monitor_namespace': 'revised_planning_server',
                     'publish_environment': LaunchConfiguration(
                         'publish_environment'
                     ),
@@ -116,14 +139,6 @@ def _launch_setup(context):
                 },
             ],
         ),
-        Node(
-            package='tesseract_ros2_planning_playground',
-            executable='planning_client',
-            name='planning_client',
-            output='screen',
-            condition=send_request,
-            parameters=[client_config],
-        ),
     ]
 
 
@@ -131,7 +146,6 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument('start_control', default_value='true'),
-            DeclareLaunchArgument('send_request', default_value='true'),
             DeclareLaunchArgument('publish_environment', default_value='false'),
             OpaqueFunction(function=_launch_setup),
         ]

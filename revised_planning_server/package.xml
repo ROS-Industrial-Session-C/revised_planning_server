@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>revised_planning_server</name>
-  <version>0.35.0</version>
+  <version>0.1.0</version>
   <description>Revised Tesseract planning server based on the upstream 0.35.0 implementation.</description>
 
   <maintainer email="yasmine.makkaoui@ipa.fraunhofer.de">Yasmine Makkaoui</maintainer>
@@ -34,8 +34,8 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>mock_components</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz2</exec_depend>
   <exec_depend>simple_ur_cell_moveit_config</exec_depend>
-  <exec_depend>tesseract_ros2_planning_playground</exec_depend>
   <exec_depend>xacro</exec_depend>
 
   <export>
