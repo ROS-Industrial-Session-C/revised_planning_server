@@ -347,8 +347,33 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
 
     if (!plan_future->context->isSuccessful())
     {
+      std::ostringstream status;
+      status << "Task Composer task '" << request.task_name << "' failed";
+
+      const auto task_infos = plan_future->context->task_infos;
+      if (task_infos != nullptr)
+      {
+        const auto aborting_node_uuid = task_infos->getAbortingNode();
+        if (!aborting_node_uuid.is_nil())
+        {
+          const auto node_info = task_infos->getInfo(aborting_node_uuid);
+          if (node_info.has_value())
+          {
+            status << " in node '" << node_info->name << "'";
+
+            if (!node_info->ns.empty())
+              status << " (namespace '" << node_info->ns << "')";
+
+            if (!node_info->status_message.empty())
+              status << ": " << node_info->status_message;
+
+            status << " [status_code=" << node_info->status_code << ", return_value=" << node_info->return_value << "]";
+          }
+        }
+      }
+
       plan_future->clear();
-      finish_with_failure("Task Composer task '" + request.task_name + "' failed");
+      finish_with_failure(status.str());
       return;
     }
 

@@ -189,6 +189,7 @@ namespace tesseract_planning_conversions::cpp_ros_conversion
         msg.manipulator = manipulator_info.manipulator;
         msg.working_frame = manipulator_info.working_frame;
         msg.tcp_frame = manipulator_info.tcp_frame;
+        msg.manipulator_ik_solver = manipulator_info.manipulator_ik_solver;
 
         return true;
     }
@@ -197,6 +198,7 @@ namespace tesseract_planning_conversions::cpp_ros_conversion
         manipulator_info.manipulator = msg.manipulator;
         manipulator_info.working_frame = msg.working_frame;
         manipulator_info.tcp_frame = msg.tcp_frame;
+        manipulator_info.manipulator_ik_solver = msg.manipulator_ik_solver;
 
         return true;
     }

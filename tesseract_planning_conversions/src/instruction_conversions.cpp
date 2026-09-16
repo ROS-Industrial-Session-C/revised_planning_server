@@ -122,8 +122,6 @@ std::string resolveProfile(const std::string& profile, const std::string& inheri
 
 bool toMsg(instruction_msgs::ManipulatorInfo& msg, const tesseract::common::ManipulatorInfo& info)
 {
-  if (!info.manipulator_ik_solver.empty())
-    return false;
   if (info.tcp_offset.index() != 1 || !std::get<1>(info.tcp_offset).isApprox(Eigen::Isometry3d::Identity()))
     return false;
 
@@ -131,6 +129,7 @@ bool toMsg(instruction_msgs::ManipulatorInfo& msg, const tesseract::common::Mani
   output.manipulator = info.manipulator;
   output.working_frame = info.working_frame;
   output.tcp_frame = info.tcp_frame;
+  output.manipulator_ik_solver = info.manipulator_ik_solver;
   msg = std::move(output);
   return true;
 }
@@ -141,6 +140,7 @@ bool fromMsg(tesseract::common::ManipulatorInfo& info, const instruction_msgs::M
   output.manipulator = msg.manipulator;
   output.working_frame = msg.working_frame;
   output.tcp_frame = msg.tcp_frame;
+  output.manipulator_ik_solver = msg.manipulator_ik_solver;
   info = std::move(output);
   return true;
 }

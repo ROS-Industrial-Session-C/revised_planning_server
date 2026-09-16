@@ -142,6 +142,7 @@ TEST(InstructionConversions, ResolvesCompositeDefaultsAndInheritance)
   named.manipulator_info.manipulator = "manipulator";
   named.manipulator_info.working_frame = "world";
   named.manipulator_info.tcp_frame = "tool0";
+  named.manipulator_info.manipulator_ik_solver = "URInvKin";
   named.instructions.push_back(makeJointMove(instruction_msgs::MoveInstruction::FREESPACE));
   command_language::CompositeInstruction named_program;
   ASSERT_TRUE(tesseract_planning_conversions::fromMsg(named_program, named));
@@ -153,6 +154,7 @@ TEST(InstructionConversions, ResolvesCompositeDefaultsAndInheritance)
   EXPECT_EQ(normalized_msg.profile, "REQUEST_PROFILE");
   EXPECT_EQ(normalized_msg.instructions.front().profile, "REQUEST_PROFILE");
   EXPECT_EQ(normalized_msg.manipulator_info, named.manipulator_info);
+  EXPECT_EQ(named_program.getManipulatorInfo().manipulator_ik_solver, "URInvKin");
 }
 
 TEST(InstructionConversions, RejectsInvalidWaypointPolymorphism)
