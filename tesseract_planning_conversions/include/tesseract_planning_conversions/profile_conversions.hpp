@@ -13,6 +13,9 @@
 
 #include <tesseract/common/profile_dictionary.h>
 #include <tesseract/collision/types.h>
+#include <tesseract/motion_planners/ompl/ompl_solver_config.h>
+#include <tesseract/motion_planners/ompl/ompl_planner_configurator.h>
+#include <tesseract/motion_planners/ompl/profile/ompl_real_vector_move_profile.h>
 #include <tesseract/motion_planners/trajopt/profile/trajopt_default_composite_profile.h>
 #include <tesseract/motion_planners/trajopt/profile/trajopt_default_move_profile.h>
 #include <tesseract/motion_planners/trajopt/trajopt_waypoint_config.h>
@@ -22,6 +25,9 @@
 #include <tesseract_planning_profile_msgs/msg/collision_coeff_data.hpp>
 #include <tesseract_planning_profile_msgs/msg/contact_manager_config.hpp>
 #include <tesseract_planning_profile_msgs/msg/contact_request.hpp>
+#include <tesseract_planning_profile_msgs/msg/ompl_real_vector_move_profile.hpp>
+#include <tesseract_planning_profile_msgs/msg/ompl_solver_config.hpp>
+#include <tesseract_planning_profile_msgs/msg/rrt_connect_configurator.hpp>
 #include <tesseract_planning_profile_msgs/msg/profile_dictionary.hpp>
 #include <tesseract_planning_profile_msgs/msg/profile_poly.hpp>
 #include <tesseract_planning_profile_msgs/msg/traj_opt_cartesian_waypoint_config.hpp>
@@ -152,6 +158,47 @@ toMsg(const tesseract::motion_planners::TrajOptDefaultCompositeProfile& profile)
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
 std::shared_ptr<tesseract::motion_planners::TrajOptDefaultCompositeProfile>
 fromMsg(const tesseract_planning_profile_msgs::msg::TrajOptDefaultCompositeProfile& msg);
+
+/// Convert an OMPL RRTConnect planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::RRTConnectConfigurator
+toMsg(const tesseract::motion_planners::RRTConnectConfigurator& configurator);
+
+/// Construct an OMPL RRTConnect planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::RRTConnectConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::RRTConnectConfigurator& msg);
+
+/**
+ * @brief Convert an OMPL solver configuration to ROS.
+ *
+ * Only RRTConnectConfigurator planner entries are currently supported.
+ * @throws std::invalid_argument if a planner entry is not an RRTConnectConfigurator.
+ */
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::OMPLSolverConfig
+toMsg(const tesseract::motion_planners::OMPLSolverConfig& config);
+
+/**
+ * @brief Convert a ROS OMPL solver configuration to Tesseract.
+ *
+ * Only RRTConnectConfigurator planner entries are currently supported.
+ * @throws std::invalid_argument if planning_time is not positive, max_solutions is not
+ *         positive, or a planner entry is not an RRTConnectConfigurator.
+ */
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract::motion_planners::OMPLSolverConfig
+fromMsg(const tesseract_planning_profile_msgs::msg::OMPLSolverConfig& msg);
+
+/// Convert an OMPL real vector move profile to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::OMPLRealVectorMoveProfile
+toMsg(const tesseract::motion_planners::OMPLRealVectorMoveProfile& profile);
+
+/// Construct an OMPL real vector move profile from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::OMPLRealVectorMoveProfile>
+fromMsg(const tesseract_planning_profile_msgs::msg::OMPLRealVectorMoveProfile& msg);
 
 /**
  * @brief Convert a supported concrete Tesseract profile to the ROS closed union.

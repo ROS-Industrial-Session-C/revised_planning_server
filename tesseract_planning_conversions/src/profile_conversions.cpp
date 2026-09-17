@@ -48,6 +48,8 @@ std::size_t getProfileRank(const tesseract::common::Profile& profile)
     return 0;
   if (dynamic_cast<const tesseract::motion_planners::TrajOptDefaultCompositeProfile*>(&profile) != nullptr)
     return 1;
+  if (dynamic_cast<const tesseract::motion_planners::OMPLRealVectorMoveProfile*>(&profile) != nullptr)
+    return 2;
 
   throw std::invalid_argument("Unsupported profile type in ProfileDictionary");
 }
@@ -612,6 +614,86 @@ fromMsg(const profile_msgs::TrajOptDefaultCompositeProfile& msg)
   return profile;
 }
 
+profile_msgs::RRTConnectConfigurator toMsg(const tesseract::motion_planners::RRTConnectConfigurator& configurator)
+{
+  profile_msgs::RRTConnectConfigurator msg;
+  msg.range = configurator.range;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::RRTConnectConfigurator>
+fromMsg(const profile_msgs::RRTConnectConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::RRTConnectConfigurator>();
+  configurator->range = msg.range;
+  return configurator;
+}
+
+profile_msgs::OMPLSolverConfig toMsg(const tesseract::motion_planners::OMPLSolverConfig& config)
+{
+  profile_msgs::OMPLSolverConfig msg;
+  msg.planning_time = config.planning_time;
+  msg.max_solutions = config.max_solutions;
+  msg.simplify = config.simplify;
+  msg.optimize = config.optimize;
+
+  for (const auto& planner : config.planners)
+  {
+    const auto* rrt_connect = dynamic_cast<const tesseract::motion_planners::RRTConnectConfigurator*>(planner.get());
+    if (rrt_connect == nullptr)
+      throw std::invalid_argument("Only RRTConnectConfigurator planner entries are currently supported");
+
+    profile_msgs::OMPLPlannerConfiguratorPoly planner_msg;
+    planner_msg.rrt_connect.push_back(toMsg(*rrt_connect));
+    msg.planners.push_back(planner_msg);
+  }
+
+  return msg;
+}
+
+tesseract::motion_planners::OMPLSolverConfig fromMsg(const profile_msgs::OMPLSolverConfig& msg)
+{
+  if (msg.planning_time <= 0)
+    throw std::invalid_argument("planning_time must be positive");
+  if (msg.max_solutions <= 0)
+    throw std::invalid_argument("max_solutions must be positive");
+
+  tesseract::motion_planners::OMPLSolverConfig config;
+  config.planning_time = msg.planning_time;
+  config.max_solutions = msg.max_solutions;
+  config.simplify = msg.simplify;
+  config.optimize = msg.optimize;
+
+  for (const auto& planner_msg : msg.planners)
+  {
+    if (planner_msg.rrt_connect.size() != 1)
+      throw std::invalid_argument("Only RRTConnectConfigurator planner entries are currently supported");
+
+    config.planners.push_back(fromMsg(planner_msg.rrt_connect.front()));
+  }
+
+  return config;
+}
+
+profile_msgs::OMPLRealVectorMoveProfile toMsg(const tesseract::motion_planners::OMPLRealVectorMoveProfile& profile)
+{
+  profile_msgs::OMPLRealVectorMoveProfile msg;
+  msg.solver_config = toMsg(profile.solver_config);
+  msg.contact_manager_config = toMsg(profile.contact_manager_config);
+  msg.collision_check_config = toMsg(profile.collision_check_config);
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::OMPLRealVectorMoveProfile>
+fromMsg(const profile_msgs::OMPLRealVectorMoveProfile& msg)
+{
+  auto profile = std::make_shared<tesseract::motion_planners::OMPLRealVectorMoveProfile>();
+  profile->solver_config = fromMsg(msg.solver_config);
+  profile->contact_manager_config = fromMsg(msg.contact_manager_config);
+  profile->collision_check_config = fromMsg(msg.collision_check_config);
+  return profile;
+}
+
 profile_msgs::ProfilePoly toMsg(const tesseract::common::Profile& profile)
 {
   profile_msgs::ProfilePoly msg;
@@ -627,18 +709,26 @@ profile_msgs::ProfilePoly toMsg(const tesseract::common::Profile& profile)
     msg.trajopt_default_composite.push_back(toMsg(*composite_profile));
     return msg;
   }
+  if (const auto* ompl_profile = dynamic_cast<const tesseract::motion_planners::OMPLRealVectorMoveProfile*>(&profile))
+  {
+    msg.ompl_real_vector_move.push_back(toMsg(*ompl_profile));
+    return msg;
+  }
   throw std::invalid_argument("Unsupported concrete Tesseract profile type");
 }
 
 tesseract::common::Profile::ConstPtr fromMsg(const profile_msgs::ProfilePoly& msg)
 {
-  const std::size_t alternatives = msg.trajopt_default_move.size() + msg.trajopt_default_composite.size();
+  const std::size_t alternatives =
+      msg.trajopt_default_move.size() + msg.trajopt_default_composite.size() + msg.ompl_real_vector_move.size();
   if (alternatives != 1)
     throw std::invalid_argument("ProfilePoly must contain exactly one profile alternative");
 
   if (!msg.trajopt_default_move.empty())
     return fromMsg(msg.trajopt_default_move.front());
-  return fromMsg(msg.trajopt_default_composite.front());
+  if (!msg.trajopt_default_composite.empty())
+    return fromMsg(msg.trajopt_default_composite.front());
+  return fromMsg(msg.ompl_real_vector_move.front());
 }
 
 profile_msgs::ProfileDictionary toMsg(const tesseract::common::ProfileDictionary& profiles)

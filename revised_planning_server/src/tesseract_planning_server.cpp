@@ -83,6 +83,7 @@ TESSERACT_COMMON_IGNORE_WARNINGS_POP
 #include <tesseract/task_composer/task_composer_server.h>
 
 #include <tesseract_planning_conversions/instruction_conversions.hpp>
+#include <tesseract_planning_conversions/profile_conversions.hpp>
 
 using tesseract::command_language::InstructionPoly;
 using tesseract::common::Serialization;
@@ -259,11 +260,27 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
     return;
   }
 
+  std::shared_ptr<tesseract::common::ProfileDictionary> request_profiles = profiles_;
   if (!request.profiles.entries.empty())
   {
-    finish_with_failure(
-        "Request-specific profiles are not supported by the minimum structured request implementation");
-    return;
+    try
+    {
+      const tesseract::common::ProfileDictionary overrides = tesseract_planning_conversions::fromMsg(request.profiles);
+      auto merged = std::make_shared<tesseract::common::ProfileDictionary>(*profiles_);
+      for (const auto& [ns, key_entries] : overrides.getAllProfileEntries())
+        for (const auto& [key, name_entries] : key_entries)
+        {
+          static_cast<void>(key);  // key is re-derived from the profile itself by addProfile
+          for (const auto& [profile_name, profile] : name_entries)
+            merged->addProfile(ns, profile_name, profile);
+        }
+      request_profiles = std::move(merged);
+    }
+    catch (const std::exception& e)
+    {
+      finish_with_failure(std::string("Failed to apply request-specific profile overrides: ") + e.what());
+      return;
+    }
   }
 
   if (request.debug || request.save_io)
@@ -320,7 +337,7 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
   auto data = std::make_unique<TaskComposerDataStorage>();
   data->setData("planning_input", std::move(planning_input));
   data->setData("environment", std::shared_ptr<const tesseract::environment::Environment>(std::move(env)));
-  data->setData("profiles", profiles_);
+  data->setData("profiles", request_profiles);
 
   publish_feedback(StructuredMotionPlan::Feedback::STAGE_PLANNING);
 

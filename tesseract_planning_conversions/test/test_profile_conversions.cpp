@@ -80,3 +80,84 @@ TEST(ProfileConversions, CartesianScalarConfigurationExpandsSemantically)
   EXPECT_TRUE(output.upper_tolerance.isApprox(Eigen::VectorXd::Constant(6, 0.1)));
   EXPECT_TRUE(output.coeff.isApprox(Eigen::VectorXd::Constant(6, 3.0)));
 }
+
+TEST(ProfileConversions, RRTConnectConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::RRTConnectConfigurator input;
+  input.range = 0.75;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+}
+
+TEST(ProfileConversions, OMPLSolverConfigRoundTripSingleRRTConnect)
+{
+  tesseract::motion_planners::OMPLSolverConfig input;
+  input.planning_time = 2.5;
+  input.max_solutions = 3;
+  input.simplify = true;
+  input.optimize = false;
+
+  auto rrt_connect = std::make_shared<tesseract::motion_planners::RRTConnectConfigurator>();
+  rrt_connect->range = 0.4;
+  input.planners = { rrt_connect };
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  EXPECT_DOUBLE_EQ(msg.planning_time, 2.5);
+  EXPECT_EQ(msg.max_solutions, 3);
+  EXPECT_TRUE(msg.simplify);
+  EXPECT_FALSE(msg.optimize);
+  ASSERT_EQ(msg.planners.size(), 1U);
+  ASSERT_EQ(msg.planners.front().rrt_connect.size(), 1U);
+  EXPECT_DOUBLE_EQ(msg.planners.front().rrt_connect.front().range, 0.4);
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  EXPECT_EQ(output, input);
+}
+
+TEST(ProfileConversions, OMPLSolverConfigRejectsUnsupportedPlanner)
+{
+  tesseract::motion_planners::OMPLSolverConfig input;
+  input.planners = { std::make_shared<tesseract::motion_planners::SBLConfigurator>() };
+
+  EXPECT_THROW(tesseract_planning_conversions::toMsg(input), std::invalid_argument);
+}
+
+TEST(ProfileConversions, OMPLSolverConfigFromMsgRejectsNonPositivePlanningTime)
+{
+  tesseract_planning_profile_msgs::msg::OMPLSolverConfig msg;
+  msg.planning_time = 0.0;
+  msg.max_solutions = 1;
+
+  EXPECT_THROW(tesseract_planning_conversions::fromMsg(msg), std::invalid_argument);
+}
+
+TEST(ProfileConversions, OMPLRealVectorMoveProfileRoundTrip)
+{
+  tesseract::motion_planners::OMPLRealVectorMoveProfile input;
+  input.solver_config.optimize = false;
+  input.solver_config.max_solutions = 5;
+  input.solver_config.planning_time = 1.5;
+
+  auto rrt_connect = std::make_shared<tesseract::motion_planners::RRTConnectConfigurator>();
+  rrt_connect->range = 0.1;
+  input.solver_config.planners = { rrt_connect };
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_EQ(*output, input);
+
+  const auto poly_msg = tesseract_planning_conversions::toMsg(static_cast<const tesseract::common::Profile&>(input));
+  ASSERT_EQ(poly_msg.ompl_real_vector_move.size(), 1U);
+
+  const auto base_output = tesseract_planning_conversions::fromMsg(poly_msg);
+  const auto cast_output =
+      std::dynamic_pointer_cast<const tesseract::motion_planners::OMPLRealVectorMoveProfile>(base_output);
+  ASSERT_NE(cast_output, nullptr);
+  EXPECT_EQ(*cast_output, input);
+}
