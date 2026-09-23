@@ -27,7 +27,21 @@
 #include <tesseract_planning_profile_msgs/msg/contact_request.hpp>
 #include <tesseract_planning_profile_msgs/msg/ompl_real_vector_move_profile.hpp>
 #include <tesseract_planning_profile_msgs/msg/ompl_solver_config.hpp>
+#include <tesseract_planning_profile_msgs/msg/ompl_planner_configurator_poly.hpp>
+#include <tesseract_planning_profile_msgs/msg/bi_trrt_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/bkpiece1_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/est_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/kpiece1_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/lazy_pr_mstar_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/lbkpiece1_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/prm_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/pr_mstar_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/rrt_configurator.hpp>
 #include <tesseract_planning_profile_msgs/msg/rrt_connect_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/rr_tstar_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/sbl_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/spars_configurator.hpp>
+#include <tesseract_planning_profile_msgs/msg/trrt_configurator.hpp>
 #include <tesseract_planning_profile_msgs/msg/profile_dictionary.hpp>
 #include <tesseract_planning_profile_msgs/msg/profile_poly.hpp>
 #include <tesseract_planning_profile_msgs/msg/traj_opt_cartesian_waypoint_config.hpp>
@@ -159,6 +173,96 @@ TESSERACT_PLANNING_CONVERSIONS_PUBLIC
 std::shared_ptr<tesseract::motion_planners::TrajOptDefaultCompositeProfile>
 fromMsg(const tesseract_planning_profile_msgs::msg::TrajOptDefaultCompositeProfile& msg);
 
+/// Convert an OMPL BiTRRT planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::BiTRRTConfigurator
+toMsg(const tesseract::motion_planners::BiTRRTConfigurator& configurator);
+
+/// Construct an OMPL BiTRRT planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::BiTRRTConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::BiTRRTConfigurator& msg);
+
+/// Convert an OMPL BKPIECE1 planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::BKPIECE1Configurator
+toMsg(const tesseract::motion_planners::BKPIECE1Configurator& configurator);
+
+/// Construct an OMPL BKPIECE1 planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::BKPIECE1Configurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::BKPIECE1Configurator& msg);
+
+/// Convert an OMPL EST planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::ESTConfigurator
+toMsg(const tesseract::motion_planners::ESTConfigurator& configurator);
+
+/// Construct an OMPL EST planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::ESTConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::ESTConfigurator& msg);
+
+/// Convert an OMPL KPIECE1 planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::KPIECE1Configurator
+toMsg(const tesseract::motion_planners::KPIECE1Configurator& configurator);
+
+/// Construct an OMPL KPIECE1 planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::KPIECE1Configurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::KPIECE1Configurator& msg);
+
+/// Convert an OMPL LazyPRMstar planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::LazyPRMstarConfigurator
+toMsg(const tesseract::motion_planners::LazyPRMstarConfigurator& configurator);
+
+/// Construct an OMPL LazyPRMstar planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::LazyPRMstarConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::LazyPRMstarConfigurator& msg);
+
+/// Convert an OMPL LBKPIECE1 planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::LBKPIECE1Configurator
+toMsg(const tesseract::motion_planners::LBKPIECE1Configurator& configurator);
+
+/// Construct an OMPL LBKPIECE1 planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::LBKPIECE1Configurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::LBKPIECE1Configurator& msg);
+
+/// Convert an OMPL PRM planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::PRMConfigurator
+toMsg(const tesseract::motion_planners::PRMConfigurator& configurator);
+
+/// Construct an OMPL PRM planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::PRMConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::PRMConfigurator& msg);
+
+/// Convert an OMPL PRMstar planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::PRMstarConfigurator
+toMsg(const tesseract::motion_planners::PRMstarConfigurator& configurator);
+
+/// Construct an OMPL PRMstar planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::PRMstarConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::PRMstarConfigurator& msg);
+
+/// Convert an OMPL RRT planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::RRTConfigurator
+toMsg(const tesseract::motion_planners::RRTConfigurator& configurator);
+
+/// Construct an OMPL RRT planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::RRTConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::RRTConfigurator& msg);
+
 /// Convert an OMPL RRTConnect planner configurator to its typed ROS message.
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
 tesseract_planning_profile_msgs::msg::RRTConnectConfigurator
@@ -169,22 +273,71 @@ TESSERACT_PLANNING_CONVERSIONS_PUBLIC
 std::shared_ptr<tesseract::motion_planners::RRTConnectConfigurator>
 fromMsg(const tesseract_planning_profile_msgs::msg::RRTConnectConfigurator& msg);
 
+/// Convert an OMPL RRTstar planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::RRTstarConfigurator
+toMsg(const tesseract::motion_planners::RRTstarConfigurator& configurator);
+
+/// Construct an OMPL RRTstar planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::RRTstarConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::RRTstarConfigurator& msg);
+
+/// Convert an OMPL SBL planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::SBLConfigurator
+toMsg(const tesseract::motion_planners::SBLConfigurator& configurator);
+
+/// Construct an OMPL SBL planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::SBLConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::SBLConfigurator& msg);
+
+/// Convert an OMPL SPARS planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::SPARSConfigurator
+toMsg(const tesseract::motion_planners::SPARSConfigurator& configurator);
+
+/// Construct an OMPL SPARS planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::SPARSConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::SPARSConfigurator& msg);
+
+/// Convert an OMPL TRRT planner configurator to its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::TRRTConfigurator
+toMsg(const tesseract::motion_planners::TRRTConfigurator& configurator);
+
+/// Construct an OMPL TRRT planner configurator from its typed ROS message.
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::TRRTConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::TRRTConfigurator& msg);
+
 /**
- * @brief Convert an OMPL solver configuration to ROS.
- *
- * Only RRTConnectConfigurator planner entries are currently supported.
- * @throws std::invalid_argument if a planner entry is not an RRTConnectConfigurator.
+ * @brief Convert an OMPL planner configurator to the ROS closed union.
+ * @throws std::invalid_argument if the concrete configurator type is unsupported.
  */
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+tesseract_planning_profile_msgs::msg::OMPLPlannerConfiguratorPoly
+toMsg(const tesseract::motion_planners::OMPLPlannerConfigurator& configurator);
+
+/**
+ * @brief Construct an OMPL planner configurator from the ROS closed union.
+ * @throws std::invalid_argument unless exactly one supported configurator alternative is present.
+ */
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+std::shared_ptr<tesseract::motion_planners::OMPLPlannerConfigurator>
+fromMsg(const tesseract_planning_profile_msgs::msg::OMPLPlannerConfiguratorPoly& msg);
+
+/// Convert an OMPL solver configuration to ROS.
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
 tesseract_planning_profile_msgs::msg::OMPLSolverConfig
 toMsg(const tesseract::motion_planners::OMPLSolverConfig& config);
 
 /**
  * @brief Convert a ROS OMPL solver configuration to Tesseract.
- *
- * Only RRTConnectConfigurator planner entries are currently supported.
- * @throws std::invalid_argument if planning_time is not positive, max_solutions is not
- *         positive, or a planner entry is not an RRTConnectConfigurator.
+ * @throws std::invalid_argument if planning_time is not positive or max_solutions is not
+ *         positive.
  */
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
 tesseract::motion_planners::OMPLSolverConfig

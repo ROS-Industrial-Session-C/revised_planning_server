@@ -614,6 +614,164 @@ fromMsg(const profile_msgs::TrajOptDefaultCompositeProfile& msg)
   return profile;
 }
 
+profile_msgs::BiTRRTConfigurator toMsg(const tesseract::motion_planners::BiTRRTConfigurator& configurator)
+{
+  profile_msgs::BiTRRTConfigurator msg;
+  msg.range = configurator.range;
+  msg.temp_change_factor = configurator.temp_change_factor;
+  msg.cost_threshold = configurator.cost_threshold;
+  msg.init_temperature = configurator.init_temperature;
+  msg.frontier_threshold = configurator.frontier_threshold;
+  msg.frontier_node_ratio = configurator.frontier_node_ratio;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::BiTRRTConfigurator>
+fromMsg(const profile_msgs::BiTRRTConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::BiTRRTConfigurator>();
+  configurator->range = msg.range;
+  configurator->temp_change_factor = msg.temp_change_factor;
+  configurator->cost_threshold = msg.cost_threshold;
+  configurator->init_temperature = msg.init_temperature;
+  configurator->frontier_threshold = msg.frontier_threshold;
+  configurator->frontier_node_ratio = msg.frontier_node_ratio;
+  return configurator;
+}
+
+profile_msgs::BKPIECE1Configurator toMsg(const tesseract::motion_planners::BKPIECE1Configurator& configurator)
+{
+  profile_msgs::BKPIECE1Configurator msg;
+  msg.range = configurator.range;
+  msg.border_fraction = configurator.border_fraction;
+  msg.failed_expansion_score_factor = configurator.failed_expansion_score_factor;
+  msg.min_valid_path_fraction = configurator.min_valid_path_fraction;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::BKPIECE1Configurator>
+fromMsg(const profile_msgs::BKPIECE1Configurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::BKPIECE1Configurator>();
+  configurator->range = msg.range;
+  configurator->border_fraction = msg.border_fraction;
+  configurator->failed_expansion_score_factor = msg.failed_expansion_score_factor;
+  configurator->min_valid_path_fraction = msg.min_valid_path_fraction;
+  return configurator;
+}
+
+profile_msgs::ESTConfigurator toMsg(const tesseract::motion_planners::ESTConfigurator& configurator)
+{
+  profile_msgs::ESTConfigurator msg;
+  msg.range = configurator.range;
+  msg.goal_bias = configurator.goal_bias;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::ESTConfigurator>
+fromMsg(const profile_msgs::ESTConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::ESTConfigurator>();
+  configurator->range = msg.range;
+  configurator->goal_bias = msg.goal_bias;
+  return configurator;
+}
+
+profile_msgs::KPIECE1Configurator toMsg(const tesseract::motion_planners::KPIECE1Configurator& configurator)
+{
+  profile_msgs::KPIECE1Configurator msg;
+  msg.range = configurator.range;
+  msg.goal_bias = configurator.goal_bias;
+  msg.border_fraction = configurator.border_fraction;
+  msg.failed_expansion_score_factor = configurator.failed_expansion_score_factor;
+  msg.min_valid_path_fraction = configurator.min_valid_path_fraction;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::KPIECE1Configurator>
+fromMsg(const profile_msgs::KPIECE1Configurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::KPIECE1Configurator>();
+  configurator->range = msg.range;
+  configurator->goal_bias = msg.goal_bias;
+  configurator->border_fraction = msg.border_fraction;
+  configurator->failed_expansion_score_factor = msg.failed_expansion_score_factor;
+  configurator->min_valid_path_fraction = msg.min_valid_path_fraction;
+  return configurator;
+}
+
+profile_msgs::LazyPRMstarConfigurator
+toMsg(const tesseract::motion_planners::LazyPRMstarConfigurator& /*configurator*/)
+{
+  return profile_msgs::LazyPRMstarConfigurator();
+}
+
+std::shared_ptr<tesseract::motion_planners::LazyPRMstarConfigurator>
+fromMsg(const profile_msgs::LazyPRMstarConfigurator& /*msg*/)
+{
+  return std::make_shared<tesseract::motion_planners::LazyPRMstarConfigurator>();
+}
+
+profile_msgs::LBKPIECE1Configurator toMsg(const tesseract::motion_planners::LBKPIECE1Configurator& configurator)
+{
+  profile_msgs::LBKPIECE1Configurator msg;
+  msg.range = configurator.range;
+  msg.border_fraction = configurator.border_fraction;
+  msg.min_valid_path_fraction = configurator.min_valid_path_fraction;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::LBKPIECE1Configurator>
+fromMsg(const profile_msgs::LBKPIECE1Configurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::LBKPIECE1Configurator>();
+  configurator->range = msg.range;
+  configurator->border_fraction = msg.border_fraction;
+  configurator->min_valid_path_fraction = msg.min_valid_path_fraction;
+  return configurator;
+}
+
+profile_msgs::PRMConfigurator toMsg(const tesseract::motion_planners::PRMConfigurator& configurator)
+{
+  profile_msgs::PRMConfigurator msg;
+  msg.max_nearest_neighbors = configurator.max_nearest_neighbors;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::PRMConfigurator> fromMsg(const profile_msgs::PRMConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::PRMConfigurator>();
+  configurator->max_nearest_neighbors = msg.max_nearest_neighbors;
+  return configurator;
+}
+
+profile_msgs::PRMstarConfigurator toMsg(const tesseract::motion_planners::PRMstarConfigurator& /*configurator*/)
+{
+  return profile_msgs::PRMstarConfigurator();
+}
+
+std::shared_ptr<tesseract::motion_planners::PRMstarConfigurator>
+fromMsg(const profile_msgs::PRMstarConfigurator& /*msg*/)
+{
+  return std::make_shared<tesseract::motion_planners::PRMstarConfigurator>();
+}
+
+profile_msgs::RRTConfigurator toMsg(const tesseract::motion_planners::RRTConfigurator& configurator)
+{
+  profile_msgs::RRTConfigurator msg;
+  msg.range = configurator.range;
+  msg.goal_bias = configurator.goal_bias;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::RRTConfigurator> fromMsg(const profile_msgs::RRTConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::RRTConfigurator>();
+  configurator->range = msg.range;
+  configurator->goal_bias = msg.goal_bias;
+  return configurator;
+}
+
 profile_msgs::RRTConnectConfigurator toMsg(const tesseract::motion_planners::RRTConnectConfigurator& configurator)
 {
   profile_msgs::RRTConnectConfigurator msg;
@@ -629,6 +787,201 @@ fromMsg(const profile_msgs::RRTConnectConfigurator& msg)
   return configurator;
 }
 
+profile_msgs::RRTstarConfigurator toMsg(const tesseract::motion_planners::RRTstarConfigurator& configurator)
+{
+  profile_msgs::RRTstarConfigurator msg;
+  msg.range = configurator.range;
+  msg.goal_bias = configurator.goal_bias;
+  msg.delay_collision_checking = configurator.delay_collision_checking;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::RRTstarConfigurator>
+fromMsg(const profile_msgs::RRTstarConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::RRTstarConfigurator>();
+  configurator->range = msg.range;
+  configurator->goal_bias = msg.goal_bias;
+  configurator->delay_collision_checking = msg.delay_collision_checking;
+  return configurator;
+}
+
+profile_msgs::SBLConfigurator toMsg(const tesseract::motion_planners::SBLConfigurator& configurator)
+{
+  profile_msgs::SBLConfigurator msg;
+  msg.range = configurator.range;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::SBLConfigurator> fromMsg(const profile_msgs::SBLConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::SBLConfigurator>();
+  configurator->range = msg.range;
+  return configurator;
+}
+
+profile_msgs::SPARSConfigurator toMsg(const tesseract::motion_planners::SPARSConfigurator& configurator)
+{
+  profile_msgs::SPARSConfigurator msg;
+  msg.max_failures = configurator.max_failures;
+  msg.dense_delta_fraction = configurator.dense_delta_fraction;
+  msg.sparse_delta_fraction = configurator.sparse_delta_fraction;
+  msg.stretch_factor = configurator.stretch_factor;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::SPARSConfigurator> fromMsg(const profile_msgs::SPARSConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::SPARSConfigurator>();
+  configurator->max_failures = msg.max_failures;
+  configurator->dense_delta_fraction = msg.dense_delta_fraction;
+  configurator->sparse_delta_fraction = msg.sparse_delta_fraction;
+  configurator->stretch_factor = msg.stretch_factor;
+  return configurator;
+}
+
+profile_msgs::TRRTConfigurator toMsg(const tesseract::motion_planners::TRRTConfigurator& configurator)
+{
+  profile_msgs::TRRTConfigurator msg;
+  msg.range = configurator.range;
+  msg.goal_bias = configurator.goal_bias;
+  msg.temp_change_factor = configurator.temp_change_factor;
+  msg.init_temperature = configurator.init_temperature;
+  msg.frontier_threshold = configurator.frontier_threshold;
+  msg.frontier_node_ratio = configurator.frontier_node_ratio;
+  return msg;
+}
+
+std::shared_ptr<tesseract::motion_planners::TRRTConfigurator> fromMsg(const profile_msgs::TRRTConfigurator& msg)
+{
+  auto configurator = std::make_shared<tesseract::motion_planners::TRRTConfigurator>();
+  configurator->range = msg.range;
+  configurator->goal_bias = msg.goal_bias;
+  configurator->temp_change_factor = msg.temp_change_factor;
+  configurator->init_temperature = msg.init_temperature;
+  configurator->frontier_threshold = msg.frontier_threshold;
+  configurator->frontier_node_ratio = msg.frontier_node_ratio;
+  return configurator;
+}
+
+profile_msgs::OMPLPlannerConfiguratorPoly
+toMsg(const tesseract::motion_planners::OMPLPlannerConfigurator& configurator)
+{
+  profile_msgs::OMPLPlannerConfiguratorPoly msg;
+
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::SBLConfigurator*>(&configurator))
+  {
+    msg.sbl.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::ESTConfigurator*>(&configurator))
+  {
+    msg.est.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::LBKPIECE1Configurator*>(&configurator))
+  {
+    msg.lbkpiece1.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::BKPIECE1Configurator*>(&configurator))
+  {
+    msg.bkpiece1.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::KPIECE1Configurator*>(&configurator))
+  {
+    msg.kpiece1.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::BiTRRTConfigurator*>(&configurator))
+  {
+    msg.bitrrt.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::RRTConnectConfigurator*>(&configurator))
+  {
+    msg.rrt_connect.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::RRTstarConfigurator*>(&configurator))
+  {
+    msg.rrt_star.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::RRTConfigurator*>(&configurator))
+  {
+    msg.rrt.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::TRRTConfigurator*>(&configurator))
+  {
+    msg.trrt.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::PRMConfigurator*>(&configurator))
+  {
+    msg.prm.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::PRMstarConfigurator*>(&configurator))
+  {
+    msg.prm_star.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::LazyPRMstarConfigurator*>(&configurator))
+  {
+    msg.lazy_prm_star.push_back(toMsg(*c));
+    return msg;
+  }
+  if (const auto* c = dynamic_cast<const tesseract::motion_planners::SPARSConfigurator*>(&configurator))
+  {
+    msg.spars.push_back(toMsg(*c));
+    return msg;
+  }
+
+  throw std::invalid_argument("Unsupported concrete OMPL planner configurator type");
+}
+
+std::shared_ptr<tesseract::motion_planners::OMPLPlannerConfigurator>
+fromMsg(const profile_msgs::OMPLPlannerConfiguratorPoly& msg)
+{
+  const std::size_t alternatives = msg.sbl.size() + msg.est.size() + msg.lbkpiece1.size() + msg.bkpiece1.size() +
+                                    msg.kpiece1.size() + msg.bitrrt.size() + msg.rrt.size() + msg.rrt_connect.size() +
+                                    msg.rrt_star.size() + msg.trrt.size() + msg.prm.size() + msg.prm_star.size() +
+                                    msg.lazy_prm_star.size() + msg.spars.size();
+  if (alternatives != 1)
+    throw std::invalid_argument("OMPLPlannerConfiguratorPoly must contain exactly one planner alternative");
+
+  if (!msg.sbl.empty())
+    return fromMsg(msg.sbl.front());
+  if (!msg.est.empty())
+    return fromMsg(msg.est.front());
+  if (!msg.lbkpiece1.empty())
+    return fromMsg(msg.lbkpiece1.front());
+  if (!msg.bkpiece1.empty())
+    return fromMsg(msg.bkpiece1.front());
+  if (!msg.kpiece1.empty())
+    return fromMsg(msg.kpiece1.front());
+  if (!msg.bitrrt.empty())
+    return fromMsg(msg.bitrrt.front());
+  if (!msg.rrt.empty())
+    return fromMsg(msg.rrt.front());
+  if (!msg.rrt_connect.empty())
+    return fromMsg(msg.rrt_connect.front());
+  if (!msg.rrt_star.empty())
+    return fromMsg(msg.rrt_star.front());
+  if (!msg.trrt.empty())
+    return fromMsg(msg.trrt.front());
+  if (!msg.prm.empty())
+    return fromMsg(msg.prm.front());
+  if (!msg.prm_star.empty())
+    return fromMsg(msg.prm_star.front());
+  if (!msg.lazy_prm_star.empty())
+    return fromMsg(msg.lazy_prm_star.front());
+  return fromMsg(msg.spars.front());
+}
+
 profile_msgs::OMPLSolverConfig toMsg(const tesseract::motion_planners::OMPLSolverConfig& config)
 {
   profile_msgs::OMPLSolverConfig msg;
@@ -639,13 +992,9 @@ profile_msgs::OMPLSolverConfig toMsg(const tesseract::motion_planners::OMPLSolve
 
   for (const auto& planner : config.planners)
   {
-    const auto* rrt_connect = dynamic_cast<const tesseract::motion_planners::RRTConnectConfigurator*>(planner.get());
-    if (rrt_connect == nullptr)
-      throw std::invalid_argument("Only RRTConnectConfigurator planner entries are currently supported");
-
-    profile_msgs::OMPLPlannerConfiguratorPoly planner_msg;
-    planner_msg.rrt_connect.push_back(toMsg(*rrt_connect));
-    msg.planners.push_back(planner_msg);
+    if (planner == nullptr)
+      throw std::invalid_argument("OMPLSolverConfig contains a null planner entry");
+    msg.planners.push_back(toMsg(*planner));
   }
 
   return msg;
@@ -665,12 +1014,7 @@ tesseract::motion_planners::OMPLSolverConfig fromMsg(const profile_msgs::OMPLSol
   config.optimize = msg.optimize;
 
   for (const auto& planner_msg : msg.planners)
-  {
-    if (planner_msg.rrt_connect.size() != 1)
-      throw std::invalid_argument("Only RRTConnectConfigurator planner entries are currently supported");
-
-    config.planners.push_back(fromMsg(planner_msg.rrt_connect.front()));
-  }
+    config.planners.push_back(fromMsg(planner_msg));
 
   return config;
 }

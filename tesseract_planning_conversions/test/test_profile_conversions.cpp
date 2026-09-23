@@ -93,6 +93,249 @@ TEST(ProfileConversions, RRTConnectConfiguratorRoundTrip)
   EXPECT_DOUBLE_EQ(output->range, input.range);
 }
 
+TEST(ProfileConversions, BiTRRTConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::BiTRRTConfigurator input;
+  input.range = 0.75;
+  input.temp_change_factor = 0.2;
+  input.cost_threshold = 12.5;
+  input.init_temperature = 50.0;
+  input.frontier_threshold = 0.3;
+  input.frontier_node_ratio = 0.2;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->temp_change_factor, input.temp_change_factor);
+  EXPECT_DOUBLE_EQ(output->cost_threshold, input.cost_threshold);
+  EXPECT_DOUBLE_EQ(output->init_temperature, input.init_temperature);
+  EXPECT_DOUBLE_EQ(output->frontier_threshold, input.frontier_threshold);
+  EXPECT_DOUBLE_EQ(output->frontier_node_ratio, input.frontier_node_ratio);
+}
+
+TEST(ProfileConversions, BKPIECE1ConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::BKPIECE1Configurator input;
+  input.range = 0.5;
+  input.border_fraction = 0.8;
+  input.failed_expansion_score_factor = 0.4;
+  input.min_valid_path_fraction = 0.6;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->border_fraction, input.border_fraction);
+  EXPECT_DOUBLE_EQ(output->failed_expansion_score_factor, input.failed_expansion_score_factor);
+  EXPECT_DOUBLE_EQ(output->min_valid_path_fraction, input.min_valid_path_fraction);
+}
+
+TEST(ProfileConversions, ESTConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::ESTConfigurator input;
+  input.range = 0.5;
+  input.goal_bias = 0.1;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->goal_bias, input.goal_bias);
+}
+
+TEST(ProfileConversions, KPIECE1ConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::KPIECE1Configurator input;
+  input.range = 0.5;
+  input.goal_bias = 0.1;
+  input.border_fraction = 0.8;
+  input.failed_expansion_score_factor = 0.4;
+  input.min_valid_path_fraction = 0.6;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->goal_bias, input.goal_bias);
+  EXPECT_DOUBLE_EQ(output->border_fraction, input.border_fraction);
+  EXPECT_DOUBLE_EQ(output->failed_expansion_score_factor, input.failed_expansion_score_factor);
+  EXPECT_DOUBLE_EQ(output->min_valid_path_fraction, input.min_valid_path_fraction);
+}
+
+TEST(ProfileConversions, LazyPRMstarConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::LazyPRMstarConfigurator input;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+}
+
+TEST(ProfileConversions, LBKPIECE1ConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::LBKPIECE1Configurator input;
+  input.range = 0.5;
+  input.border_fraction = 0.8;
+  input.min_valid_path_fraction = 0.6;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->border_fraction, input.border_fraction);
+  EXPECT_DOUBLE_EQ(output->min_valid_path_fraction, input.min_valid_path_fraction);
+}
+
+TEST(ProfileConversions, PRMConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::PRMConfigurator input;
+  input.max_nearest_neighbors = 15;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_EQ(output->max_nearest_neighbors, input.max_nearest_neighbors);
+}
+
+TEST(ProfileConversions, PRMstarConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::PRMstarConfigurator input;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+}
+
+TEST(ProfileConversions, RRTConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::RRTConfigurator input;
+  input.range = 0.5;
+  input.goal_bias = 0.1;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->goal_bias, input.goal_bias);
+}
+
+TEST(ProfileConversions, RRTstarConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::RRTstarConfigurator input;
+  input.range = 0.5;
+  input.goal_bias = 0.1;
+  input.delay_collision_checking = false;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->goal_bias, input.goal_bias);
+  EXPECT_EQ(output->delay_collision_checking, input.delay_collision_checking);
+}
+
+TEST(ProfileConversions, SBLConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::SBLConfigurator input;
+  input.range = 0.5;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+}
+
+TEST(ProfileConversions, SPARSConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::SPARSConfigurator input;
+  input.max_failures = 500;
+  input.dense_delta_fraction = 0.002;
+  input.sparse_delta_fraction = 0.3;
+  input.stretch_factor = 2.5;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_EQ(output->max_failures, input.max_failures);
+  EXPECT_DOUBLE_EQ(output->dense_delta_fraction, input.dense_delta_fraction);
+  EXPECT_DOUBLE_EQ(output->sparse_delta_fraction, input.sparse_delta_fraction);
+  EXPECT_DOUBLE_EQ(output->stretch_factor, input.stretch_factor);
+}
+
+TEST(ProfileConversions, TRRTConfiguratorRoundTrip)
+{
+  tesseract::motion_planners::TRRTConfigurator input;
+  input.range = 0.5;
+  input.goal_bias = 0.1;
+  input.temp_change_factor = 1.5;
+  input.init_temperature = 0.01;
+  input.frontier_threshold = 0.2;
+  input.frontier_node_ratio = 0.3;
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+
+  ASSERT_NE(output, nullptr);
+  EXPECT_DOUBLE_EQ(output->range, input.range);
+  EXPECT_DOUBLE_EQ(output->goal_bias, input.goal_bias);
+  EXPECT_DOUBLE_EQ(output->temp_change_factor, input.temp_change_factor);
+  EXPECT_DOUBLE_EQ(output->init_temperature, input.init_temperature);
+  EXPECT_DOUBLE_EQ(output->frontier_threshold, input.frontier_threshold);
+  EXPECT_DOUBLE_EQ(output->frontier_node_ratio, input.frontier_node_ratio);
+}
+
+TEST(ProfileConversions, OMPLPlannerConfiguratorPolyRoundTripEachAlternative)
+{
+  const std::vector<tesseract::motion_planners::OMPLPlannerConfigurator::ConstPtr> inputs = {
+    std::make_shared<tesseract::motion_planners::SBLConfigurator>(),
+    std::make_shared<tesseract::motion_planners::ESTConfigurator>(),
+    std::make_shared<tesseract::motion_planners::LBKPIECE1Configurator>(),
+    std::make_shared<tesseract::motion_planners::BKPIECE1Configurator>(),
+    std::make_shared<tesseract::motion_planners::KPIECE1Configurator>(),
+    std::make_shared<tesseract::motion_planners::BiTRRTConfigurator>(),
+    std::make_shared<tesseract::motion_planners::RRTConfigurator>(),
+    std::make_shared<tesseract::motion_planners::RRTConnectConfigurator>(),
+    std::make_shared<tesseract::motion_planners::RRTstarConfigurator>(),
+    std::make_shared<tesseract::motion_planners::TRRTConfigurator>(),
+    std::make_shared<tesseract::motion_planners::PRMConfigurator>(),
+    std::make_shared<tesseract::motion_planners::PRMstarConfigurator>(),
+    std::make_shared<tesseract::motion_planners::LazyPRMstarConfigurator>(),
+    std::make_shared<tesseract::motion_planners::SPARSConfigurator>(),
+  };
+
+  for (const auto& input : inputs)
+  {
+    const auto msg = tesseract_planning_conversions::toMsg(*input);
+    const auto output = tesseract_planning_conversions::fromMsg(msg);
+    ASSERT_NE(output, nullptr);
+    EXPECT_EQ(output->getType(), input->getType());
+  }
+}
+
+TEST(ProfileConversions, OMPLPlannerConfiguratorPolyFromMsgRejectsEmptyOrMultipleAlternatives)
+{
+  tesseract_planning_profile_msgs::msg::OMPLPlannerConfiguratorPoly empty_msg;
+  EXPECT_THROW(tesseract_planning_conversions::fromMsg(empty_msg), std::invalid_argument);
+
+  tesseract_planning_profile_msgs::msg::OMPLPlannerConfiguratorPoly multiple_msg;
+  multiple_msg.rrt_connect.emplace_back();
+  multiple_msg.rrt.emplace_back();
+  EXPECT_THROW(tesseract_planning_conversions::fromMsg(multiple_msg), std::invalid_argument);
+}
+
 TEST(ProfileConversions, OMPLSolverConfigRoundTripSingleRRTConnect)
 {
   tesseract::motion_planners::OMPLSolverConfig input;
@@ -118,10 +361,33 @@ TEST(ProfileConversions, OMPLSolverConfigRoundTripSingleRRTConnect)
   EXPECT_EQ(output, input);
 }
 
-TEST(ProfileConversions, OMPLSolverConfigRejectsUnsupportedPlanner)
+TEST(ProfileConversions, OMPLSolverConfigRoundTripMixedPlanners)
 {
   tesseract::motion_planners::OMPLSolverConfig input;
-  input.planners = { std::make_shared<tesseract::motion_planners::SBLConfigurator>() };
+  input.planning_time = 4.0;
+  input.max_solutions = 2;
+
+  auto rrt_star = std::make_shared<tesseract::motion_planners::RRTstarConfigurator>();
+  rrt_star->range = 0.6;
+  auto sbl = std::make_shared<tesseract::motion_planners::SBLConfigurator>();
+  sbl->range = 0.3;
+  input.planners = { rrt_star, sbl };
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  ASSERT_EQ(msg.planners.size(), 2U);
+  ASSERT_EQ(msg.planners.at(0).rrt_star.size(), 1U);
+  EXPECT_DOUBLE_EQ(msg.planners.at(0).rrt_star.front().range, 0.6);
+  ASSERT_EQ(msg.planners.at(1).sbl.size(), 1U);
+  EXPECT_DOUBLE_EQ(msg.planners.at(1).sbl.front().range, 0.3);
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  EXPECT_EQ(output, input);
+}
+
+TEST(ProfileConversions, OMPLSolverConfigToMsgRejectsNullPlanner)
+{
+  tesseract::motion_planners::OMPLSolverConfig input;
+  input.planners = { nullptr };
 
   EXPECT_THROW(tesseract_planning_conversions::toMsg(input), std::invalid_argument);
 }
