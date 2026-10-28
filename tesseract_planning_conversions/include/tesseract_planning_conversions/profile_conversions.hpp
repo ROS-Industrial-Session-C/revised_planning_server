@@ -400,16 +400,27 @@ fromMsg(const tesseract_planning_profile_msgs::msg::ProfileDictionary& msg);
  * @{
  */
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
-void applyMsg(tesseract::collision::ContactManagerConfig& target,
-              const tesseract_planning_profile_msgs::msg::ContactManagerConfig& msg);
+void applyMsg(tesseract::motion_planners::TrajOptCartesianWaypointConfig& target,
+              const tesseract_planning_profile_msgs::msg::TrajOptCartesianWaypointConfig& msg);
 
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
-void applyMsg(tesseract::collision::ContactRequest& target,
-              const tesseract_planning_profile_msgs::msg::ContactRequest& msg);
+void applyMsg(tesseract::motion_planners::TrajOptJointWaypointConfig& target,
+              const tesseract_planning_profile_msgs::msg::TrajOptJointWaypointConfig& msg);
 
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
-void applyMsg(tesseract::collision::CollisionCheckConfig& target,
-              const tesseract_planning_profile_msgs::msg::CollisionCheckConfig& msg);
+void applyMsg(trajopt_common::CollisionCoeffData& target, const tesseract_planning_profile_msgs::msg::CollisionCoeffData& msg);
+
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+void applyMsg(tesseract::collision::ContactManagerConfig& target, const tesseract_planning_profile_msgs::msg::ContactManagerConfig& msg);
+
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+void applyMsg(tesseract::collision::ContactRequest& target, const tesseract_planning_profile_msgs::msg::ContactRequest& msg);
+
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+void applyMsg(tesseract::collision::CollisionCheckConfig& target, const tesseract_planning_profile_msgs::msg::CollisionCheckConfig& msg);
+
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+void applyMsg(trajopt_common::TrajOptCollisionConfig& target, const tesseract_planning_profile_msgs::msg::TrajOptCollisionConfig& msg);
 /** @} */
 }  // namespace tesseract_planning_conversions
 

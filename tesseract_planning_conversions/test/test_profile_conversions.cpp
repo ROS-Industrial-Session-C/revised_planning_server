@@ -62,10 +62,14 @@ TEST(ProfileConversions, CompositeProfileExampleRoundTrip)
   EXPECT_EQ(input, *output);
   EXPECT_EQ(msg, tesseract_planning_conversions::toMsg(*output));
 
-  ASSERT_EQ(msg.collision_cost_config.contact_manager_config.default_margin.size(), 1U);
-  EXPECT_DOUBLE_EQ(msg.collision_cost_config.contact_manager_config.default_margin.front(), 0.025);
-  ASSERT_EQ(msg.collision_constraint_config.contact_manager_config.default_margin.size(), 1U);
-  EXPECT_DOUBLE_EQ(msg.collision_constraint_config.contact_manager_config.default_margin.front(), 0.0);
+  ASSERT_EQ(msg.collision_cost_config.size(), 1U);
+  ASSERT_EQ(msg.collision_cost_config.front().contact_manager_config.size(), 1U);
+  ASSERT_EQ(msg.collision_cost_config.front().contact_manager_config.front().default_margin.size(), 1U);
+  EXPECT_DOUBLE_EQ(msg.collision_cost_config.front().contact_manager_config.front().default_margin.front(), 0.025);
+  ASSERT_EQ(msg.collision_constraint_config.size(), 1U);
+  ASSERT_EQ(msg.collision_constraint_config.front().contact_manager_config.size(), 1U);
+  ASSERT_EQ(msg.collision_constraint_config.front().contact_manager_config.front().default_margin.size(), 1U);
+  EXPECT_DOUBLE_EQ(msg.collision_constraint_config.front().contact_manager_config.front().default_margin.front(), 0.0);
 }
 
 TEST(ProfileConversions, CartesianScalarConfigurationExpandsSemantically)
@@ -532,5 +536,20 @@ TEST(ProfileConversions, OMPLProfileCollisionConfigsFromMsgOverrideOnlyTheFields
   tesseract::motion_planners::OMPLRealVectorMoveProfile expected;
   expected.collision_check_config.longest_valid_segment_length = 0.02;
   expected.contact_manager_config.default_margin = 0.01;
+  EXPECT_EQ(*output, expected);
+}
+
+TEST(ProfileConversions, TrajOptCompositeFromMsgOverridesOnlyTheFieldsSent)
+{
+  tesseract_planning_profile_msgs::msg::TrajOptDefaultCompositeProfile msg;
+  msg.smooth_jerks = { false };
+  msg.collision_cost_config = { tesseract_planning_profile_msgs::msg::TrajOptCollisionConfig() };
+  msg.collision_cost_config.front().max_num_cnt = { 7 };
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  ASSERT_NE(output, nullptr);
+  tesseract::motion_planners::TrajOptDefaultCompositeProfile expected;
+  expected.smooth_jerks = false;
+  expected.collision_cost_config.max_num_cnt = 7;
   EXPECT_EQ(*output, expected);
 }

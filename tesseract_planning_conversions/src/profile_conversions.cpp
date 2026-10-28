@@ -289,31 +289,63 @@ tesseract::collision::CollisionCheckExitType fromExitType(std::uint8_t value)
 namespace
 {
 using detail::assignIfPresent;
+using detail::hasArray;
 using detail::optionalElement;
 using detail::optionalMessage;
+
+std::vector<double> cartesianToVector(const Eigen::VectorXd& values, const std::string& field)
+{
+  const auto array = toCartesianArray(values, field);
+  return std::vector<double>(array.begin(), array.end());
+}
+
+/// Cartesian tolerances and weights: left out keeps `target`; one value stands for all six.
+void applyCartesianArray(Eigen::VectorXd& target, const std::vector<double>& field, const std::string& name)
+{
+  if (!hasArray(field, 6, name, true))
+    return;
+  std::array<double, 6> values{};
+  if (field.size() == 1)
+    values.fill(field.front());
+  else
+    std::copy_n(field.begin(), values.size(), values.begin());
+  target = toCartesianVector(values);
+}
+
+void applyEigen(Eigen::VectorXd& target, const std::vector<double>& field)
+{
+  if (!field.empty())
+    target = tesseract_rosutils::toEigen(field);
+}
 }  // namespace
 
 profile_msgs::TrajOptCartesianWaypointConfig
 toMsg(const tesseract::motion_planners::TrajOptCartesianWaypointConfig& config)
 {
   profile_msgs::TrajOptCartesianWaypointConfig msg;
-  msg.enabled = config.enabled;
-  msg.use_tolerance_override = config.use_tolerance_override;
-  msg.lower_tolerance = toCartesianArray(config.lower_tolerance, "cartesian lower_tolerance");
-  msg.upper_tolerance = toCartesianArray(config.upper_tolerance, "cartesian upper_tolerance");
-  msg.coeff = toCartesianArray(config.coeff, "cartesian coeff");
+  msg.enabled = { config.enabled };
+  msg.use_tolerance_override = { config.use_tolerance_override };
+  msg.lower_tolerance = cartesianToVector(config.lower_tolerance, "cartesian lower_tolerance");
+  msg.upper_tolerance = cartesianToVector(config.upper_tolerance, "cartesian upper_tolerance");
+  msg.coeff = cartesianToVector(config.coeff, "cartesian coeff");
   return msg;
+}
+
+void applyMsg(tesseract::motion_planners::TrajOptCartesianWaypointConfig& config,
+              const profile_msgs::TrajOptCartesianWaypointConfig& msg)
+{
+  assignIfPresent(config.enabled, msg.enabled, "enabled");
+  assignIfPresent(config.use_tolerance_override, msg.use_tolerance_override, "use_tolerance_override");
+  applyCartesianArray(config.lower_tolerance, msg.lower_tolerance, "lower_tolerance");
+  applyCartesianArray(config.upper_tolerance, msg.upper_tolerance, "upper_tolerance");
+  applyCartesianArray(config.coeff, msg.coeff, "coeff");
 }
 
 tesseract::motion_planners::TrajOptCartesianWaypointConfig
 fromMsg(const profile_msgs::TrajOptCartesianWaypointConfig& msg)
 {
   tesseract::motion_planners::TrajOptCartesianWaypointConfig config;
-  config.enabled = msg.enabled;
-  config.use_tolerance_override = msg.use_tolerance_override;
-  config.lower_tolerance = toCartesianVector(msg.lower_tolerance);
-  config.upper_tolerance = toCartesianVector(msg.upper_tolerance);
-  config.coeff = toCartesianVector(msg.coeff);
+  applyMsg(config, msg);
   return config;
 }
 
@@ -321,30 +353,36 @@ profile_msgs::TrajOptJointWaypointConfig
 toMsg(const tesseract::motion_planners::TrajOptJointWaypointConfig& config)
 {
   profile_msgs::TrajOptJointWaypointConfig msg;
-  msg.enabled = config.enabled;
-  msg.use_tolerance_override = config.use_tolerance_override;
+  msg.enabled = { config.enabled };
+  msg.use_tolerance_override = { config.use_tolerance_override };
   msg.lower_tolerance = toStdVector(config.lower_tolerance);
   msg.upper_tolerance = toStdVector(config.upper_tolerance);
   msg.coeff = toStdVector(config.coeff);
   return msg;
 }
 
+void applyMsg(tesseract::motion_planners::TrajOptJointWaypointConfig& config,
+              const profile_msgs::TrajOptJointWaypointConfig& msg)
+{
+  assignIfPresent(config.enabled, msg.enabled, "enabled");
+  assignIfPresent(config.use_tolerance_override, msg.use_tolerance_override, "use_tolerance_override");
+  applyEigen(config.lower_tolerance, msg.lower_tolerance);
+  applyEigen(config.upper_tolerance, msg.upper_tolerance);
+  applyEigen(config.coeff, msg.coeff);
+}
+
 tesseract::motion_planners::TrajOptJointWaypointConfig
 fromMsg(const profile_msgs::TrajOptJointWaypointConfig& msg)
 {
   tesseract::motion_planners::TrajOptJointWaypointConfig config;
-  config.enabled = msg.enabled;
-  config.use_tolerance_override = msg.use_tolerance_override;
-  config.lower_tolerance = tesseract_rosutils::toEigen(msg.lower_tolerance);
-  config.upper_tolerance = tesseract_rosutils::toEigen(msg.upper_tolerance);
-  config.coeff = tesseract_rosutils::toEigen(msg.coeff);
+  applyMsg(config, msg);
   return config;
 }
 
 profile_msgs::CollisionCoeffData toMsg(const trajopt_common::CollisionCoeffData& config)
 {
   profile_msgs::CollisionCoeffData msg;
-  msg.default_coefficient = config.getDefaultCollisionCoeff();
+  msg.default_coefficient = { config.getDefaultCollisionCoeff() };
 
   for (const auto& [pair, coefficient] : config.getCollisionCoeffPairData())
   {
@@ -363,11 +401,12 @@ profile_msgs::CollisionCoeffData toMsg(const trajopt_common::CollisionCoeffData&
   return msg;
 }
 
-trajopt_common::CollisionCoeffData fromMsg(const profile_msgs::CollisionCoeffData& msg)
+void applyMsg(trajopt_common::CollisionCoeffData& config, const profile_msgs::CollisionCoeffData& msg)
 {
-  trajopt_common::CollisionCoeffData config(msg.default_coefficient);
-  std::set<std::pair<std::string, std::string>> seen;
+  if (const auto default_coefficient = optionalElement(msg.default_coefficient, "default_coefficient"))
+    config.setDefaultCollisionCoeff(*default_coefficient);
 
+  std::set<std::pair<std::string, std::string>> seen;
   for (const auto& pair_msg : msg.pair_coefficients)
   {
     const auto pair = normalizePair(pair_msg.first_link, pair_msg.second_link, "collision coefficient pair");
@@ -375,6 +414,12 @@ trajopt_common::CollisionCoeffData fromMsg(const profile_msgs::CollisionCoeffDat
       throw std::invalid_argument("Duplicate collision coefficient pair: " + pair.first + ", " + pair.second);
     config.setCollisionCoeff(pair.first, pair.second, pair_msg.coefficient);
   }
+}
+
+trajopt_common::CollisionCoeffData fromMsg(const profile_msgs::CollisionCoeffData& msg)
+{
+  trajopt_common::CollisionCoeffData config;
+  applyMsg(config, msg);
   return config;
 }
 
@@ -563,29 +608,42 @@ profile_msgs::TrajOptCollisionConfig toMsg(const trajopt_common::TrajOptCollisio
     throw std::invalid_argument("max_num_cnt must be positive");
 
   profile_msgs::TrajOptCollisionConfig msg;
-  msg.enabled = config.enabled;
-  msg.contact_manager_config = toMsg(config.contact_manager_config);
-  msg.collision_check_config = toMsg(config.collision_check_config);
-  msg.collision_coeff_data = toMsg(config.collision_coeff_data);
-  msg.collision_margin_buffer = config.collision_margin_buffer;
-  msg.max_num_cnt = config.max_num_cnt;
+  msg.enabled = { config.enabled };
+  msg.contact_manager_config = { toMsg(config.contact_manager_config) };
+  msg.collision_check_config = { toMsg(config.collision_check_config) };
+  msg.collision_coeff_data = { toMsg(config.collision_coeff_data) };
+  msg.collision_margin_buffer = { config.collision_margin_buffer };
+  msg.max_num_cnt = { config.max_num_cnt };
   return msg;
+}
+
+void applyMsg(trajopt_common::TrajOptCollisionConfig& config, const profile_msgs::TrajOptCollisionConfig& msg)
+{
+  assignIfPresent(config.enabled, msg.enabled, "enabled");
+  if (const auto* contact_manager_config = optionalMessage(msg.contact_manager_config, "contact_manager_config"))
+    applyMsg(config.contact_manager_config, *contact_manager_config);
+  if (const auto* collision_check_config = optionalMessage(msg.collision_check_config, "collision_check_config"))
+    applyMsg(config.collision_check_config, *collision_check_config);
+  if (const auto* collision_coeff_data = optionalMessage(msg.collision_coeff_data, "collision_coeff_data"))
+    applyMsg(config.collision_coeff_data, *collision_coeff_data);
+  if (const auto buffer = optionalElement(msg.collision_margin_buffer, "collision_margin_buffer"))
+  {
+    if (*buffer < 0)
+      throw std::invalid_argument("collision_margin_buffer must not be negative");
+    config.collision_margin_buffer = *buffer;
+  }
+  if (const auto max_num_cnt = optionalElement(msg.max_num_cnt, "max_num_cnt"))
+  {
+    if (*max_num_cnt <= 0)
+      throw std::invalid_argument("max_num_cnt must be positive");
+    config.max_num_cnt = *max_num_cnt;
+  }
 }
 
 trajopt_common::TrajOptCollisionConfig fromMsg(const profile_msgs::TrajOptCollisionConfig& msg)
 {
-  if (msg.collision_margin_buffer < 0)
-    throw std::invalid_argument("collision_margin_buffer must not be negative");
-  if (msg.max_num_cnt <= 0)
-    throw std::invalid_argument("max_num_cnt must be positive");
-
   trajopt_common::TrajOptCollisionConfig config;
-  config.enabled = msg.enabled;
-  config.contact_manager_config = fromMsg(msg.contact_manager_config);
-  config.collision_check_config = fromMsg(msg.collision_check_config);
-  config.collision_coeff_data = fromMsg(msg.collision_coeff_data);
-  config.collision_margin_buffer = msg.collision_margin_buffer;
-  config.max_num_cnt = msg.max_num_cnt;
+  applyMsg(config, msg);
   return config;
 }
 
@@ -593,21 +651,28 @@ profile_msgs::TrajOptDefaultMoveProfile
 toMsg(const tesseract::motion_planners::TrajOptDefaultMoveProfile& profile)
 {
   profile_msgs::TrajOptDefaultMoveProfile msg;
-  msg.cartesian_cost_config = toMsg(profile.cartesian_cost_config);
-  msg.cartesian_constraint_config = toMsg(profile.cartesian_constraint_config);
-  msg.joint_cost_config = toMsg(profile.joint_cost_config);
-  msg.joint_constraint_config = toMsg(profile.joint_constraint_config);
+  msg.cartesian_cost_config = { toMsg(profile.cartesian_cost_config) };
+  msg.cartesian_constraint_config = { toMsg(profile.cartesian_constraint_config) };
+  msg.joint_cost_config = { toMsg(profile.joint_cost_config) };
+  msg.joint_constraint_config = { toMsg(profile.joint_constraint_config) };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::TrajOptDefaultMoveProfile>
 fromMsg(const profile_msgs::TrajOptDefaultMoveProfile& msg)
 {
+  // The default-constructed profile has the cost configs disabled; a config the message omits keeps that.
+  // A config the message does carry replaces the profile's copy and starts from the plain config defaults,
+  // so sending a cost config turns that cost on.
   auto profile = std::make_shared<tesseract::motion_planners::TrajOptDefaultMoveProfile>();
-  profile->cartesian_cost_config = fromMsg(msg.cartesian_cost_config);
-  profile->cartesian_constraint_config = fromMsg(msg.cartesian_constraint_config);
-  profile->joint_cost_config = fromMsg(msg.joint_cost_config);
-  profile->joint_constraint_config = fromMsg(msg.joint_constraint_config);
+  if (const auto* config = optionalMessage(msg.cartesian_cost_config, "cartesian_cost_config"))
+    profile->cartesian_cost_config = fromMsg(*config);
+  if (const auto* config = optionalMessage(msg.cartesian_constraint_config, "cartesian_constraint_config"))
+    profile->cartesian_constraint_config = fromMsg(*config);
+  if (const auto* config = optionalMessage(msg.joint_cost_config, "joint_cost_config"))
+    profile->joint_cost_config = fromMsg(*config);
+  if (const auto* config = optionalMessage(msg.joint_constraint_config, "joint_constraint_config"))
+    profile->joint_constraint_config = fromMsg(*config);
   return profile;
 }
 
@@ -615,33 +680,36 @@ profile_msgs::TrajOptDefaultCompositeProfile
 toMsg(const tesseract::motion_planners::TrajOptDefaultCompositeProfile& profile)
 {
   profile_msgs::TrajOptDefaultCompositeProfile msg;
-  msg.collision_cost_config = toMsg(profile.collision_cost_config);
-  msg.collision_constraint_config = toMsg(profile.collision_constraint_config);
-  msg.smooth_velocities = profile.smooth_velocities;
+  msg.collision_cost_config = { toMsg(profile.collision_cost_config) };
+  msg.collision_constraint_config = { toMsg(profile.collision_constraint_config) };
+  msg.smooth_velocities = { profile.smooth_velocities };
   msg.velocity_coeff = toStdVector(profile.velocity_coeff);
-  msg.smooth_accelerations = profile.smooth_accelerations;
+  msg.smooth_accelerations = { profile.smooth_accelerations };
   msg.acceleration_coeff = toStdVector(profile.acceleration_coeff);
-  msg.smooth_jerks = profile.smooth_jerks;
+  msg.smooth_jerks = { profile.smooth_jerks };
   msg.jerk_coeff = toStdVector(profile.jerk_coeff);
-  msg.avoid_singularity = profile.avoid_singularity;
-  msg.avoid_singularity_coeff = profile.avoid_singularity_coeff;
+  msg.avoid_singularity = { profile.avoid_singularity };
+  msg.avoid_singularity_coeff = { profile.avoid_singularity_coeff };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::TrajOptDefaultCompositeProfile>
 fromMsg(const profile_msgs::TrajOptDefaultCompositeProfile& msg)
 {
+  // Fields the message leaves out keep the default-constructed profile's values.
   auto profile = std::make_shared<tesseract::motion_planners::TrajOptDefaultCompositeProfile>();
-  profile->collision_cost_config = fromMsg(msg.collision_cost_config);
-  profile->collision_constraint_config = fromMsg(msg.collision_constraint_config);
-  profile->smooth_velocities = msg.smooth_velocities;
-  profile->velocity_coeff = tesseract_rosutils::toEigen(msg.velocity_coeff);
-  profile->smooth_accelerations = msg.smooth_accelerations;
-  profile->acceleration_coeff = tesseract_rosutils::toEigen(msg.acceleration_coeff);
-  profile->smooth_jerks = msg.smooth_jerks;
-  profile->jerk_coeff = tesseract_rosutils::toEigen(msg.jerk_coeff);
-  profile->avoid_singularity = msg.avoid_singularity;
-  profile->avoid_singularity_coeff = msg.avoid_singularity_coeff;
+  if (const auto* config = optionalMessage(msg.collision_cost_config, "collision_cost_config"))
+    applyMsg(profile->collision_cost_config, *config);
+  if (const auto* config = optionalMessage(msg.collision_constraint_config, "collision_constraint_config"))
+    applyMsg(profile->collision_constraint_config, *config);
+  assignIfPresent(profile->smooth_velocities, msg.smooth_velocities, "smooth_velocities");
+  applyEigen(profile->velocity_coeff, msg.velocity_coeff);
+  assignIfPresent(profile->smooth_accelerations, msg.smooth_accelerations, "smooth_accelerations");
+  applyEigen(profile->acceleration_coeff, msg.acceleration_coeff);
+  assignIfPresent(profile->smooth_jerks, msg.smooth_jerks, "smooth_jerks");
+  applyEigen(profile->jerk_coeff, msg.jerk_coeff);
+  assignIfPresent(profile->avoid_singularity, msg.avoid_singularity, "avoid_singularity");
+  assignIfPresent(profile->avoid_singularity_coeff, msg.avoid_singularity_coeff, "avoid_singularity_coeff");
   return profile;
 }
 
