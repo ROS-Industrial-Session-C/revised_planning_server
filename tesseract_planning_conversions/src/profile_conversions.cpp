@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -647,12 +648,12 @@ fromMsg(const profile_msgs::TrajOptDefaultCompositeProfile& msg)
 profile_msgs::BiTRRTConfigurator toMsg(const tesseract::motion_planners::BiTRRTConfigurator& configurator)
 {
   profile_msgs::BiTRRTConfigurator msg;
-  msg.range = configurator.range;
-  msg.temp_change_factor = configurator.temp_change_factor;
-  msg.cost_threshold = configurator.cost_threshold;
-  msg.init_temperature = configurator.init_temperature;
-  msg.frontier_threshold = configurator.frontier_threshold;
-  msg.frontier_node_ratio = configurator.frontier_node_ratio;
+  msg.range = { configurator.range };
+  msg.temp_change_factor = { configurator.temp_change_factor };
+  msg.cost_threshold = { configurator.cost_threshold };
+  msg.init_temperature = { configurator.init_temperature };
+  msg.frontier_threshold = { configurator.frontier_threshold };
+  msg.frontier_node_ratio = { configurator.frontier_node_ratio };
   return msg;
 }
 
@@ -660,22 +661,29 @@ std::shared_ptr<tesseract::motion_planners::BiTRRTConfigurator>
 fromMsg(const profile_msgs::BiTRRTConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::BiTRRTConfigurator>();
-  configurator->range = msg.range;
-  configurator->temp_change_factor = msg.temp_change_factor;
-  configurator->cost_threshold = msg.cost_threshold;
-  configurator->init_temperature = msg.init_temperature;
-  configurator->frontier_threshold = msg.frontier_threshold;
-  configurator->frontier_node_ratio = msg.frontier_node_ratio;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->temp_change_factor, msg.temp_change_factor, "temp_change_factor");
+  // The Tesseract default is infinity, which a .msg cannot express, so a client that wants "no limit"
+  // explicitly sends the largest double. Leaving the field out keeps the default.
+  if (const auto cost_threshold = optionalElement(msg.cost_threshold, "cost_threshold"))
+  {
+    configurator->cost_threshold = *cost_threshold >= std::numeric_limits<double>::max() ?
+                                       std::numeric_limits<double>::infinity() :
+                                       *cost_threshold;
+  }
+  assignIfPresent(configurator->init_temperature, msg.init_temperature, "init_temperature");
+  assignIfPresent(configurator->frontier_threshold, msg.frontier_threshold, "frontier_threshold");
+  assignIfPresent(configurator->frontier_node_ratio, msg.frontier_node_ratio, "frontier_node_ratio");
   return configurator;
 }
 
 profile_msgs::BKPIECE1Configurator toMsg(const tesseract::motion_planners::BKPIECE1Configurator& configurator)
 {
   profile_msgs::BKPIECE1Configurator msg;
-  msg.range = configurator.range;
-  msg.border_fraction = configurator.border_fraction;
-  msg.failed_expansion_score_factor = configurator.failed_expansion_score_factor;
-  msg.min_valid_path_fraction = configurator.min_valid_path_fraction;
+  msg.range = { configurator.range };
+  msg.border_fraction = { configurator.border_fraction };
+  msg.failed_expansion_score_factor = { configurator.failed_expansion_score_factor };
+  msg.min_valid_path_fraction = { configurator.min_valid_path_fraction };
   return msg;
 }
 
@@ -683,18 +691,18 @@ std::shared_ptr<tesseract::motion_planners::BKPIECE1Configurator>
 fromMsg(const profile_msgs::BKPIECE1Configurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::BKPIECE1Configurator>();
-  configurator->range = msg.range;
-  configurator->border_fraction = msg.border_fraction;
-  configurator->failed_expansion_score_factor = msg.failed_expansion_score_factor;
-  configurator->min_valid_path_fraction = msg.min_valid_path_fraction;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->border_fraction, msg.border_fraction, "border_fraction");
+  assignIfPresent(configurator->failed_expansion_score_factor, msg.failed_expansion_score_factor, "failed_expansion_score_factor");
+  assignIfPresent(configurator->min_valid_path_fraction, msg.min_valid_path_fraction, "min_valid_path_fraction");
   return configurator;
 }
 
 profile_msgs::ESTConfigurator toMsg(const tesseract::motion_planners::ESTConfigurator& configurator)
 {
   profile_msgs::ESTConfigurator msg;
-  msg.range = configurator.range;
-  msg.goal_bias = configurator.goal_bias;
+  msg.range = { configurator.range };
+  msg.goal_bias = { configurator.goal_bias };
   return msg;
 }
 
@@ -702,19 +710,19 @@ std::shared_ptr<tesseract::motion_planners::ESTConfigurator>
 fromMsg(const profile_msgs::ESTConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::ESTConfigurator>();
-  configurator->range = msg.range;
-  configurator->goal_bias = msg.goal_bias;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->goal_bias, msg.goal_bias, "goal_bias");
   return configurator;
 }
 
 profile_msgs::KPIECE1Configurator toMsg(const tesseract::motion_planners::KPIECE1Configurator& configurator)
 {
   profile_msgs::KPIECE1Configurator msg;
-  msg.range = configurator.range;
-  msg.goal_bias = configurator.goal_bias;
-  msg.border_fraction = configurator.border_fraction;
-  msg.failed_expansion_score_factor = configurator.failed_expansion_score_factor;
-  msg.min_valid_path_fraction = configurator.min_valid_path_fraction;
+  msg.range = { configurator.range };
+  msg.goal_bias = { configurator.goal_bias };
+  msg.border_fraction = { configurator.border_fraction };
+  msg.failed_expansion_score_factor = { configurator.failed_expansion_score_factor };
+  msg.min_valid_path_fraction = { configurator.min_valid_path_fraction };
   return msg;
 }
 
@@ -722,11 +730,11 @@ std::shared_ptr<tesseract::motion_planners::KPIECE1Configurator>
 fromMsg(const profile_msgs::KPIECE1Configurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::KPIECE1Configurator>();
-  configurator->range = msg.range;
-  configurator->goal_bias = msg.goal_bias;
-  configurator->border_fraction = msg.border_fraction;
-  configurator->failed_expansion_score_factor = msg.failed_expansion_score_factor;
-  configurator->min_valid_path_fraction = msg.min_valid_path_fraction;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->goal_bias, msg.goal_bias, "goal_bias");
+  assignIfPresent(configurator->border_fraction, msg.border_fraction, "border_fraction");
+  assignIfPresent(configurator->failed_expansion_score_factor, msg.failed_expansion_score_factor, "failed_expansion_score_factor");
+  assignIfPresent(configurator->min_valid_path_fraction, msg.min_valid_path_fraction, "min_valid_path_fraction");
   return configurator;
 }
 
@@ -745,9 +753,9 @@ fromMsg(const profile_msgs::LazyPRMstarConfigurator& /*msg*/)
 profile_msgs::LBKPIECE1Configurator toMsg(const tesseract::motion_planners::LBKPIECE1Configurator& configurator)
 {
   profile_msgs::LBKPIECE1Configurator msg;
-  msg.range = configurator.range;
-  msg.border_fraction = configurator.border_fraction;
-  msg.min_valid_path_fraction = configurator.min_valid_path_fraction;
+  msg.range = { configurator.range };
+  msg.border_fraction = { configurator.border_fraction };
+  msg.min_valid_path_fraction = { configurator.min_valid_path_fraction };
   return msg;
 }
 
@@ -755,23 +763,23 @@ std::shared_ptr<tesseract::motion_planners::LBKPIECE1Configurator>
 fromMsg(const profile_msgs::LBKPIECE1Configurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::LBKPIECE1Configurator>();
-  configurator->range = msg.range;
-  configurator->border_fraction = msg.border_fraction;
-  configurator->min_valid_path_fraction = msg.min_valid_path_fraction;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->border_fraction, msg.border_fraction, "border_fraction");
+  assignIfPresent(configurator->min_valid_path_fraction, msg.min_valid_path_fraction, "min_valid_path_fraction");
   return configurator;
 }
 
 profile_msgs::PRMConfigurator toMsg(const tesseract::motion_planners::PRMConfigurator& configurator)
 {
   profile_msgs::PRMConfigurator msg;
-  msg.max_nearest_neighbors = configurator.max_nearest_neighbors;
+  msg.max_nearest_neighbors = { configurator.max_nearest_neighbors };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::PRMConfigurator> fromMsg(const profile_msgs::PRMConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::PRMConfigurator>();
-  configurator->max_nearest_neighbors = msg.max_nearest_neighbors;
+  assignIfPresent(configurator->max_nearest_neighbors, msg.max_nearest_neighbors, "max_nearest_neighbors");
   return configurator;
 }
 
@@ -789,23 +797,23 @@ fromMsg(const profile_msgs::PRMstarConfigurator& /*msg*/)
 profile_msgs::RRTConfigurator toMsg(const tesseract::motion_planners::RRTConfigurator& configurator)
 {
   profile_msgs::RRTConfigurator msg;
-  msg.range = configurator.range;
-  msg.goal_bias = configurator.goal_bias;
+  msg.range = { configurator.range };
+  msg.goal_bias = { configurator.goal_bias };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::RRTConfigurator> fromMsg(const profile_msgs::RRTConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::RRTConfigurator>();
-  configurator->range = msg.range;
-  configurator->goal_bias = msg.goal_bias;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->goal_bias, msg.goal_bias, "goal_bias");
   return configurator;
 }
 
 profile_msgs::RRTConnectConfigurator toMsg(const tesseract::motion_planners::RRTConnectConfigurator& configurator)
 {
   profile_msgs::RRTConnectConfigurator msg;
-  msg.range = configurator.range;
+  msg.range = { configurator.range };
   return msg;
 }
 
@@ -813,16 +821,16 @@ std::shared_ptr<tesseract::motion_planners::RRTConnectConfigurator>
 fromMsg(const profile_msgs::RRTConnectConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::RRTConnectConfigurator>();
-  configurator->range = msg.range;
+  assignIfPresent(configurator->range, msg.range, "range");
   return configurator;
 }
 
 profile_msgs::RRTstarConfigurator toMsg(const tesseract::motion_planners::RRTstarConfigurator& configurator)
 {
   profile_msgs::RRTstarConfigurator msg;
-  msg.range = configurator.range;
-  msg.goal_bias = configurator.goal_bias;
-  msg.delay_collision_checking = configurator.delay_collision_checking;
+  msg.range = { configurator.range };
+  msg.goal_bias = { configurator.goal_bias };
+  msg.delay_collision_checking = { configurator.delay_collision_checking };
   return msg;
 }
 
@@ -830,67 +838,67 @@ std::shared_ptr<tesseract::motion_planners::RRTstarConfigurator>
 fromMsg(const profile_msgs::RRTstarConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::RRTstarConfigurator>();
-  configurator->range = msg.range;
-  configurator->goal_bias = msg.goal_bias;
-  configurator->delay_collision_checking = msg.delay_collision_checking;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->goal_bias, msg.goal_bias, "goal_bias");
+  assignIfPresent(configurator->delay_collision_checking, msg.delay_collision_checking, "delay_collision_checking");
   return configurator;
 }
 
 profile_msgs::SBLConfigurator toMsg(const tesseract::motion_planners::SBLConfigurator& configurator)
 {
   profile_msgs::SBLConfigurator msg;
-  msg.range = configurator.range;
+  msg.range = { configurator.range };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::SBLConfigurator> fromMsg(const profile_msgs::SBLConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::SBLConfigurator>();
-  configurator->range = msg.range;
+  assignIfPresent(configurator->range, msg.range, "range");
   return configurator;
 }
 
 profile_msgs::SPARSConfigurator toMsg(const tesseract::motion_planners::SPARSConfigurator& configurator)
 {
   profile_msgs::SPARSConfigurator msg;
-  msg.max_failures = configurator.max_failures;
-  msg.dense_delta_fraction = configurator.dense_delta_fraction;
-  msg.sparse_delta_fraction = configurator.sparse_delta_fraction;
-  msg.stretch_factor = configurator.stretch_factor;
+  msg.max_failures = { configurator.max_failures };
+  msg.dense_delta_fraction = { configurator.dense_delta_fraction };
+  msg.sparse_delta_fraction = { configurator.sparse_delta_fraction };
+  msg.stretch_factor = { configurator.stretch_factor };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::SPARSConfigurator> fromMsg(const profile_msgs::SPARSConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::SPARSConfigurator>();
-  configurator->max_failures = msg.max_failures;
-  configurator->dense_delta_fraction = msg.dense_delta_fraction;
-  configurator->sparse_delta_fraction = msg.sparse_delta_fraction;
-  configurator->stretch_factor = msg.stretch_factor;
+  assignIfPresent(configurator->max_failures, msg.max_failures, "max_failures");
+  assignIfPresent(configurator->dense_delta_fraction, msg.dense_delta_fraction, "dense_delta_fraction");
+  assignIfPresent(configurator->sparse_delta_fraction, msg.sparse_delta_fraction, "sparse_delta_fraction");
+  assignIfPresent(configurator->stretch_factor, msg.stretch_factor, "stretch_factor");
   return configurator;
 }
 
 profile_msgs::TRRTConfigurator toMsg(const tesseract::motion_planners::TRRTConfigurator& configurator)
 {
   profile_msgs::TRRTConfigurator msg;
-  msg.range = configurator.range;
-  msg.goal_bias = configurator.goal_bias;
-  msg.temp_change_factor = configurator.temp_change_factor;
-  msg.init_temperature = configurator.init_temperature;
-  msg.frontier_threshold = configurator.frontier_threshold;
-  msg.frontier_node_ratio = configurator.frontier_node_ratio;
+  msg.range = { configurator.range };
+  msg.goal_bias = { configurator.goal_bias };
+  msg.temp_change_factor = { configurator.temp_change_factor };
+  msg.init_temperature = { configurator.init_temperature };
+  msg.frontier_threshold = { configurator.frontier_threshold };
+  msg.frontier_node_ratio = { configurator.frontier_node_ratio };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::TRRTConfigurator> fromMsg(const profile_msgs::TRRTConfigurator& msg)
 {
   auto configurator = std::make_shared<tesseract::motion_planners::TRRTConfigurator>();
-  configurator->range = msg.range;
-  configurator->goal_bias = msg.goal_bias;
-  configurator->temp_change_factor = msg.temp_change_factor;
-  configurator->init_temperature = msg.init_temperature;
-  configurator->frontier_threshold = msg.frontier_threshold;
-  configurator->frontier_node_ratio = msg.frontier_node_ratio;
+  assignIfPresent(configurator->range, msg.range, "range");
+  assignIfPresent(configurator->goal_bias, msg.goal_bias, "goal_bias");
+  assignIfPresent(configurator->temp_change_factor, msg.temp_change_factor, "temp_change_factor");
+  assignIfPresent(configurator->init_temperature, msg.init_temperature, "init_temperature");
+  assignIfPresent(configurator->frontier_threshold, msg.frontier_threshold, "frontier_threshold");
+  assignIfPresent(configurator->frontier_node_ratio, msg.frontier_node_ratio, "frontier_node_ratio");
   return configurator;
 }
 

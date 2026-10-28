@@ -2,6 +2,9 @@
 
 #include <Eigen/Core>
 
+#include <cmath>
+#include <limits>
+
 #include <tesseract_planning_conversions/profile_conversions.hpp>
 
 TEST(ProfileConversions, MoveProfileRoundTrip)
@@ -355,7 +358,8 @@ TEST(ProfileConversions, OMPLSolverConfigRoundTripSingleRRTConnect)
   EXPECT_FALSE(msg.optimize);
   ASSERT_EQ(msg.planners.size(), 1U);
   ASSERT_EQ(msg.planners.front().rrt_connect.size(), 1U);
-  EXPECT_DOUBLE_EQ(msg.planners.front().rrt_connect.front().range, 0.4);
+  ASSERT_EQ(msg.planners.front().rrt_connect.front().range.size(), 1U);
+  EXPECT_DOUBLE_EQ(msg.planners.front().rrt_connect.front().range.front(), 0.4);
 
   const auto output = tesseract_planning_conversions::fromMsg(msg);
   EXPECT_EQ(output, input);
@@ -376,9 +380,9 @@ TEST(ProfileConversions, OMPLSolverConfigRoundTripMixedPlanners)
   const auto msg = tesseract_planning_conversions::toMsg(input);
   ASSERT_EQ(msg.planners.size(), 2U);
   ASSERT_EQ(msg.planners.at(0).rrt_star.size(), 1U);
-  EXPECT_DOUBLE_EQ(msg.planners.at(0).rrt_star.front().range, 0.6);
+  EXPECT_DOUBLE_EQ(msg.planners.at(0).rrt_star.front().range.front(), 0.6);
   ASSERT_EQ(msg.planners.at(1).sbl.size(), 1U);
-  EXPECT_DOUBLE_EQ(msg.planners.at(1).sbl.front().range, 0.3);
+  EXPECT_DOUBLE_EQ(msg.planners.at(1).sbl.front().range.front(), 0.3);
 
   const auto output = tesseract_planning_conversions::fromMsg(msg);
   EXPECT_EQ(output, input);
@@ -447,4 +451,29 @@ TEST(ProfileConversions, CollisionCheckConfigFromMsgOverridesOnlyTheFieldsSent)
   const auto fresh = tesseract_planning_conversions::fromMsg(msg);
   EXPECT_EQ(fresh.type, tesseract::collision::CollisionCheckConfig().type);
   EXPECT_DOUBLE_EQ(fresh.longest_valid_segment_length, 0.05);
+}
+
+TEST(ProfileConversions, OMPLConfiguratorFromMsgOverridesOnlyTheFieldsSent)
+{
+  tesseract_planning_profile_msgs::msg::RRTstarConfigurator msg;
+  msg.goal_bias = { 0.2 };
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  ASSERT_NE(output, nullptr);
+  const tesseract::motion_planners::RRTstarConfigurator defaults;
+  EXPECT_DOUBLE_EQ(output->goal_bias, 0.2);
+  EXPECT_DOUBLE_EQ(output->range, defaults.range);
+  EXPECT_EQ(output->delay_collision_checking, defaults.delay_collision_checking);
+}
+
+TEST(ProfileConversions, BiTRRTCostThresholdLeftOutKeepsTheDefaultInfinity)
+{
+  const auto left_out = tesseract_planning_conversions::fromMsg(tesseract_planning_profile_msgs::msg::BiTRRTConfigurator());
+  EXPECT_EQ(left_out->cost_threshold, tesseract::motion_planners::BiTRRTConfigurator().cost_threshold);
+
+  tesseract_planning_profile_msgs::msg::BiTRRTConfigurator msg;
+  msg.cost_threshold = { std::numeric_limits<double>::max() };  // the largest double stands for "no limit"
+  EXPECT_TRUE(std::isinf(tesseract_planning_conversions::fromMsg(msg)->cost_threshold));
+  msg.cost_threshold = { 3.5 };
+  EXPECT_DOUBLE_EQ(tesseract_planning_conversions::fromMsg(msg)->cost_threshold, 3.5);
 }
