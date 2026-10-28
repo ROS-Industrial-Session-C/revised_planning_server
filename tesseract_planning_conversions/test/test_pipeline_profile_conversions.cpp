@@ -1,10 +1,17 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <typeinfo>
 #include <vector>
+
+#include <rclcpp/serialization.hpp>
+#include <rclcpp/serialized_message.hpp>
 
 #include <tesseract_planning_conversions/profile_conversions.hpp>
 
@@ -334,6 +341,132 @@ TEST(PipelineProfileConversions, IterativeSplineProfiles)
 
 namespace
 {
+/// Every supported concrete profile, one instance each.
+std::vector<tesseract::common::Profile::ConstPtr> allProfiles()
+{
+  return {
+    std::make_shared<planners::TrajOptDefaultMoveProfile>(),
+    std::make_shared<planners::TrajOptDefaultCompositeProfile>(),
+    std::make_shared<planners::TrajOptOSQPSolverProfile>(),
+    std::make_shared<planners::TrajOptIfoptDefaultMoveProfile>(),
+    std::make_shared<planners::TrajOptIfoptDefaultCompositeProfile>(),
+    std::make_shared<planners::TrajOptIfoptOSQPSolverProfile>(),
+    std::make_shared<planners::OMPLRealVectorMoveProfile>(),
+    std::make_shared<planners::DescartesDefaultMoveProfile<float>>(),
+    std::make_shared<planners::DescartesDefaultMoveProfile<double>>(),
+    std::make_shared<planners::DescartesLadderGraphSolverProfile<float>>(),
+    std::make_shared<planners::DescartesLadderGraphSolverProfile<double>>(),
+    std::make_shared<planners::SimplePlannerFixedSizeMoveProfile>(),
+    std::make_shared<planners::SimplePlannerFixedSizeAssignMoveProfile>(),
+    std::make_shared<planners::SimplePlannerFixedSizeAssignNoIKMoveProfile>(),
+    std::make_shared<planners::SimplePlannerLVSMoveProfile>(),
+    std::make_shared<planners::SimplePlannerLVSAssignMoveProfile>(),
+    std::make_shared<planners::SimplePlannerLVSAssignNoIKMoveProfile>(),
+    std::make_shared<planners::SimplePlannerLVSNoIKMoveProfile>(),
+    std::make_shared<tesseract::task_composer::MinLengthProfile>(),
+    std::make_shared<tesseract::task_composer::ContactCheckProfile>(),
+    std::make_shared<tesseract::time_parameterization::IterativeSplineParameterizationCompositeProfile>(),
+    std::make_shared<tesseract::time_parameterization::IterativeSplineParameterizationMoveProfile>(),
+  };
+}
+
+std::size_t alternativesIn(const msgs::ProfilePoly& poly)
+{
+  return poly.trajopt_default_move.size() + poly.trajopt_default_composite.size() + poly.trajopt_osqp_solver.size() +
+         poly.trajopt_ifopt_default_move.size() + poly.trajopt_ifopt_default_composite.size() +
+         poly.trajopt_ifopt_osqp_solver.size() + poly.ompl_real_vector_move.size() +
+         poly.descartes_default_move_float.size() + poly.descartes_default_move_double.size() +
+         poly.descartes_ladder_graph_solver_float.size() + poly.descartes_ladder_graph_solver_double.size() +
+         poly.simple_fixed_size.size() + poly.simple_fixed_size_assign.size() +
+         poly.simple_fixed_size_assign_no_ik.size() + poly.simple_lvs.size() + poly.simple_lvs_assign.size() +
+         poly.simple_lvs_assign_no_ik.size() + poly.simple_lvs_no_ik.size() + poly.min_length.size() +
+         poly.contact_check.size() + poly.iterative_spline_composite.size() + poly.iterative_spline_move.size();
+}
+}  // namespace
+
+TEST(PipelineProfilePoly, EveryProfileFillsExactlyOneAlternativeAndComesBackAsTheSameClass)
+{
+  const auto profiles = allProfiles();
+  ASSERT_EQ(profiles.size(), 22U);
+  for (const auto& profile : profiles)
+  {
+    const auto poly = conv::toMsg(*profile);
+    EXPECT_EQ(alternativesIn(poly), 1U) << typeid(*profile).name();
+    const auto back = conv::fromMsg(poly);
+    ASSERT_NE(back, nullptr);
+    EXPECT_EQ(typeid(*back), typeid(*profile));
+    EXPECT_EQ(poly, conv::toMsg(*back)) << typeid(*profile).name();
+  }
+}
+
+TEST(PipelineProfilePoly, DictionaryRoundTripKeepsAllProfilesUnderOneNameApart)
+{
+  // Move, composite and solver profiles of one planner share a namespace and name; Descartes
+  // float and double share a name too. Only the Simple planner classes exclude each other.
+  tesseract::common::ProfileDictionary input;
+  input.addProfile("TrajOptMotionPlannerTask", "X", std::make_shared<planners::TrajOptDefaultMoveProfile>());
+  input.addProfile("TrajOptMotionPlannerTask", "X", std::make_shared<planners::TrajOptDefaultCompositeProfile>());
+  input.addProfile("TrajOptMotionPlannerTask", "X", std::make_shared<planners::TrajOptOSQPSolverProfile>());
+  input.addProfile("DescartesMotionPlannerTask", "X", std::make_shared<planners::DescartesDefaultMoveProfile<float>>());
+  input.addProfile("DescartesMotionPlannerTask", "X", std::make_shared<planners::DescartesDefaultMoveProfile<double>>());
+  input.addProfile(
+      "DescartesMotionPlannerTask", "X", std::make_shared<planners::DescartesLadderGraphSolverProfile<float>>());
+  input.addProfile("SimpleMotionPlannerTask", "X", std::make_shared<planners::SimplePlannerLVSNoIKMoveProfile>());
+  input.addProfile("MinLengthTask", "X", std::make_shared<tesseract::task_composer::MinLengthProfile>(30));
+  input.addProfile("DiscreteContactCheckTask", "X", std::make_shared<tesseract::task_composer::ContactCheckProfile>());
+  input.addProfile(
+      "IterativeSplineParameterizationTask",
+      "X",
+      std::make_shared<tesseract::time_parameterization::IterativeSplineParameterizationCompositeProfile>(0.2, 0.2));
+  input.addProfile(
+      "IterativeSplineParameterizationTask",
+      "X",
+      std::make_shared<tesseract::time_parameterization::IterativeSplineParameterizationMoveProfile>(0.2, 0.2));
+
+  const auto msg = conv::toMsg(input);
+  ASSERT_EQ(msg.entries.size(), 11U);
+  const auto output = conv::fromMsg(msg);
+  EXPECT_EQ(msg, conv::toMsg(output));
+
+  const auto isp_move =
+      output.getProfile<tesseract::time_parameterization::IterativeSplineParameterizationMoveProfile>(
+          "IterativeSplineParameterizationTask", "X");
+  ASSERT_NE(isp_move, nullptr);
+  EXPECT_DOUBLE_EQ(isp_move->max_velocity_scaling_factor, 0.2);
+  // The float and double Descartes profiles are separate entries.
+  EXPECT_NE(output.getProfile<planners::DescartesMoveProfile<float>>("DescartesMotionPlannerTask", "X"), nullptr);
+  EXPECT_NE(output.getProfile<planners::DescartesMoveProfile<double>>("DescartesMotionPlannerTask", "X"), nullptr);
+  // The Simple planner finds its profile through the shared base class.
+  EXPECT_NE(output.getProfile<planners::SimplePlannerMoveProfile>("SimpleMotionPlannerTask", "X"), nullptr);
+}
+
+TEST(PipelineProfilePoly, TwoSimplePlannerClassesUnderOneNameAreRejected)
+{
+  msgs::ProfileDictionary msg;
+  msgs::ProfileEntry first;
+  first.profile_namespace = "SimpleMotionPlannerTask";
+  first.profile_name = "X";
+  first.profile.simple_lvs.emplace_back();
+  msgs::ProfileEntry second = first;
+  second.profile.simple_lvs.clear();
+  second.profile.simple_fixed_size.emplace_back();
+  msg.entries = { first, second };
+  EXPECT_THROW(conv::fromMsg(msg), std::invalid_argument);
+}
+
+TEST(PipelineProfilePoly, RejectsMoreThanOneAlternative)
+{
+  msgs::ProfilePoly poly;
+  poly.min_length.emplace_back();
+  poly.contact_check.emplace_back();
+  EXPECT_THROW(conv::fromMsg(poly), std::invalid_argument);
+  poly.contact_check.clear();
+  poly.descartes_default_move_float.emplace_back();
+  EXPECT_THROW(conv::fromMsg(poly), std::invalid_argument);
+}
+
+namespace
+{
 template <typename T>
 const T& deref(const std::shared_ptr<T>& pointer)
 {
@@ -430,4 +563,47 @@ TEST(DefaultsAudit, EveryMessageAtItsDefaultsEqualsTheTesseractDefault)
   expectDefaultViaMsg("SBLConfigurator", [] { return conv::fromMsg(SBLConfigurator()); }, tp::SBLConfigurator());
   expectDefaultViaMsg("SPARSConfigurator", [] { return conv::fromMsg(SPARSConfigurator()); }, tp::SPARSConfigurator());
   expectDefaultViaMsg("TRRTConfigurator", [] { return conv::fromMsg(TRRTConfigurator()); }, tp::TRRTConfigurator());
+}
+
+// The client's shipped planner_profiles.yaml is sent with every request. Its DEFAULT entries must
+// leave Tesseract's behaviour unchanged. The file is serialized by the client's own loader:
+//   SHIPPED_PROFILES_CDR=<file> ./test_pipeline_profile_conversions
+// (without the variable the test is skipped).
+TEST(ShippedProfiles, DefaultEntriesEqualTheTesseractDefaults)
+{
+  const char* path = std::getenv("SHIPPED_PROFILES_CDR");
+  if (path == nullptr)
+    GTEST_SKIP() << "SHIPPED_PROFILES_CDR is not set";
+
+  std::ifstream file(path, std::ios::binary);
+  ASSERT_TRUE(file.good()) << path;
+  const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  rclcpp::SerializedMessage serialized(bytes.size());
+  std::copy(bytes.begin(), bytes.end(), serialized.get_rcl_serialized_message().buffer);
+  serialized.get_rcl_serialized_message().buffer_length = bytes.size();
+
+  msgs::ProfileDictionary shipped;
+  rclcpp::Serialization<msgs::ProfileDictionary>().deserialize_message(&serialized, &shipped);
+  ASSERT_FALSE(shipped.entries.empty());
+
+  std::size_t checked = 0;
+  for (const auto& entry : shipped.entries)
+  {
+    if (entry.profile_name != "DEFAULT")
+      continue;
+    const auto loaded = conv::fromMsg(entry.profile);
+    bool found = false;
+    for (const auto& reference : allProfiles())
+    {
+      if (typeid(*reference) != typeid(*loaded))
+        continue;
+      found = true;
+      ++checked;
+      EXPECT_TRUE(conv::toMsg(*loaded) == conv::toMsg(*reference))
+          << entry.profile_namespace << "/DEFAULT (" << typeid(*loaded).name()
+          << ") differs from the Tesseract default";
+    }
+    EXPECT_TRUE(found) << entry.profile_namespace << "/DEFAULT has no reference default";
+  }
+  EXPECT_GT(checked, 0U);
 }

@@ -46,13 +46,55 @@ std::vector<double> toStdVector(const Eigen::VectorXd& values)
 std::size_t getProfileRank(const tesseract::common::Profile& profile)
 {
   // Use an explicit stable rank rather than typeid().hash_code(), whose value is
-  // not guaranteed to be reproducible between processes or platforms.
-  if (dynamic_cast<const tesseract::motion_planners::TrajOptDefaultMoveProfile*>(&profile) != nullptr)
+  // not guaranteed to be reproducible between processes or platforms. Append new types;
+  // do not renumber existing ones.
+  namespace planners = tesseract::motion_planners;
+  const auto* p = &profile;
+  if (dynamic_cast<const planners::TrajOptDefaultMoveProfile*>(p) != nullptr)
     return 0;
-  if (dynamic_cast<const tesseract::motion_planners::TrajOptDefaultCompositeProfile*>(&profile) != nullptr)
+  if (dynamic_cast<const planners::TrajOptDefaultCompositeProfile*>(p) != nullptr)
     return 1;
-  if (dynamic_cast<const tesseract::motion_planners::OMPLRealVectorMoveProfile*>(&profile) != nullptr)
+  if (dynamic_cast<const planners::OMPLRealVectorMoveProfile*>(p) != nullptr)
     return 2;
+  if (dynamic_cast<const tesseract::task_composer::MinLengthProfile*>(p) != nullptr)
+    return 3;
+  if (dynamic_cast<const planners::TrajOptOSQPSolverProfile*>(p) != nullptr)
+    return 4;
+  if (dynamic_cast<const planners::TrajOptIfoptDefaultMoveProfile*>(p) != nullptr)
+    return 5;
+  if (dynamic_cast<const planners::TrajOptIfoptDefaultCompositeProfile*>(p) != nullptr)
+    return 6;
+  if (dynamic_cast<const planners::TrajOptIfoptOSQPSolverProfile*>(p) != nullptr)
+    return 7;
+  if (dynamic_cast<const tesseract::task_composer::ContactCheckProfile*>(p) != nullptr)
+    return 8;
+  if (dynamic_cast<const tesseract::time_parameterization::IterativeSplineParameterizationCompositeProfile*>(p) !=
+      nullptr)
+    return 9;
+  if (dynamic_cast<const tesseract::time_parameterization::IterativeSplineParameterizationMoveProfile*>(p) != nullptr)
+    return 10;
+  if (dynamic_cast<const planners::DescartesDefaultMoveProfile<float>*>(p) != nullptr)
+    return 11;
+  if (dynamic_cast<const planners::DescartesDefaultMoveProfile<double>*>(p) != nullptr)
+    return 12;
+  if (dynamic_cast<const planners::DescartesLadderGraphSolverProfile<float>*>(p) != nullptr)
+    return 13;
+  if (dynamic_cast<const planners::DescartesLadderGraphSolverProfile<double>*>(p) != nullptr)
+    return 14;
+  if (dynamic_cast<const planners::SimplePlannerFixedSizeMoveProfile*>(p) != nullptr)
+    return 15;
+  if (dynamic_cast<const planners::SimplePlannerFixedSizeAssignMoveProfile*>(p) != nullptr)
+    return 16;
+  if (dynamic_cast<const planners::SimplePlannerFixedSizeAssignNoIKMoveProfile*>(p) != nullptr)
+    return 17;
+  if (dynamic_cast<const planners::SimplePlannerLVSMoveProfile*>(p) != nullptr)
+    return 18;
+  if (dynamic_cast<const planners::SimplePlannerLVSAssignMoveProfile*>(p) != nullptr)
+    return 19;
+  if (dynamic_cast<const planners::SimplePlannerLVSAssignNoIKMoveProfile*>(p) != nullptr)
+    return 20;
+  if (dynamic_cast<const planners::SimplePlannerLVSNoIKMoveProfile*>(p) != nullptr)
+    return 21;
 
   throw std::invalid_argument("Unsupported profile type in ProfileDictionary");
 }
@@ -1189,31 +1231,78 @@ std::shared_ptr<tesseract::task_composer::MinLengthProfile> fromMsg(const profil
 
 profile_msgs::ProfilePoly toMsg(const tesseract::common::Profile& profile)
 {
+  namespace planners = tesseract::motion_planners;
   profile_msgs::ProfilePoly msg;
-  if (const auto* move_profile =
-          dynamic_cast<const tesseract::motion_planners::TrajOptDefaultMoveProfile*>(&profile))
-  {
-    msg.trajopt_default_move.push_back(toMsg(*move_profile));
-    return msg;
-  }
-  if (const auto* composite_profile =
-          dynamic_cast<const tesseract::motion_planners::TrajOptDefaultCompositeProfile*>(&profile))
-  {
-    msg.trajopt_default_composite.push_back(toMsg(*composite_profile));
-    return msg;
-  }
-  if (const auto* ompl_profile = dynamic_cast<const tesseract::motion_planners::OMPLRealVectorMoveProfile*>(&profile))
-  {
-    msg.ompl_real_vector_move.push_back(toMsg(*ompl_profile));
-    return msg;
-  }
-  throw std::invalid_argument("Unsupported concrete Tesseract profile type");
+  const auto* p = &profile;
+
+  // Each branch fills exactly one alternative. The order does not matter: the profile classes
+  // below are unrelated to each other (the seven Simple planner classes and the float and
+  // double Descartes classes are siblings, not bases of one another).
+  if (const auto* v = dynamic_cast<const planners::TrajOptDefaultMoveProfile*>(p))
+    msg.trajopt_default_move.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::TrajOptDefaultCompositeProfile*>(p))
+    msg.trajopt_default_composite.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::TrajOptOSQPSolverProfile*>(p))
+    msg.trajopt_osqp_solver.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::TrajOptIfoptDefaultMoveProfile*>(p))
+    msg.trajopt_ifopt_default_move.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::TrajOptIfoptDefaultCompositeProfile*>(p))
+    msg.trajopt_ifopt_default_composite.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::TrajOptIfoptOSQPSolverProfile*>(p))
+    msg.trajopt_ifopt_osqp_solver.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::OMPLRealVectorMoveProfile*>(p))
+    msg.ompl_real_vector_move.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::DescartesDefaultMoveProfile<float>*>(p))
+    msg.descartes_default_move_float.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::DescartesDefaultMoveProfile<double>*>(p))
+    msg.descartes_default_move_double.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::DescartesLadderGraphSolverProfile<float>*>(p))
+    msg.descartes_ladder_graph_solver_float.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::DescartesLadderGraphSolverProfile<double>*>(p))
+    msg.descartes_ladder_graph_solver_double.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::SimplePlannerFixedSizeMoveProfile*>(p))
+    msg.simple_fixed_size.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::SimplePlannerFixedSizeAssignMoveProfile*>(p))
+    msg.simple_fixed_size_assign.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::SimplePlannerFixedSizeAssignNoIKMoveProfile*>(p))
+    msg.simple_fixed_size_assign_no_ik.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::SimplePlannerLVSMoveProfile*>(p))
+    msg.simple_lvs.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::SimplePlannerLVSAssignMoveProfile*>(p))
+    msg.simple_lvs_assign.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::SimplePlannerLVSAssignNoIKMoveProfile*>(p))
+    msg.simple_lvs_assign_no_ik.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const planners::SimplePlannerLVSNoIKMoveProfile*>(p))
+    msg.simple_lvs_no_ik.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const tesseract::task_composer::MinLengthProfile*>(p))
+    msg.min_length.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<const tesseract::task_composer::ContactCheckProfile*>(p))
+    msg.contact_check.push_back(toMsg(*v));
+  else if (const auto* v = dynamic_cast<
+               const tesseract::time_parameterization::IterativeSplineParameterizationCompositeProfile*>(p))
+    msg.iterative_spline_composite.push_back(toMsg(*v));
+  else if (const auto* v =
+               dynamic_cast<const tesseract::time_parameterization::IterativeSplineParameterizationMoveProfile*>(p))
+    msg.iterative_spline_move.push_back(toMsg(*v));
+  else
+    throw std::invalid_argument("Unsupported concrete Tesseract profile type");
+  return msg;
 }
 
 tesseract::common::Profile::ConstPtr fromMsg(const profile_msgs::ProfilePoly& msg)
 {
+  namespace planners = tesseract::motion_planners;
+
   const std::size_t alternatives =
-      msg.trajopt_default_move.size() + msg.trajopt_default_composite.size() + msg.ompl_real_vector_move.size();
+      msg.trajopt_default_move.size() + msg.trajopt_default_composite.size() + msg.trajopt_osqp_solver.size() +
+      msg.trajopt_ifopt_default_move.size() + msg.trajopt_ifopt_default_composite.size() +
+      msg.trajopt_ifopt_osqp_solver.size() + msg.ompl_real_vector_move.size() +
+      msg.descartes_default_move_float.size() + msg.descartes_default_move_double.size() +
+      msg.descartes_ladder_graph_solver_float.size() + msg.descartes_ladder_graph_solver_double.size() +
+      msg.simple_fixed_size.size() + msg.simple_fixed_size_assign.size() + msg.simple_fixed_size_assign_no_ik.size() +
+      msg.simple_lvs.size() + msg.simple_lvs_assign.size() + msg.simple_lvs_assign_no_ik.size() +
+      msg.simple_lvs_no_ik.size() + msg.min_length.size() + msg.contact_check.size() +
+      msg.iterative_spline_composite.size() + msg.iterative_spline_move.size();
   if (alternatives != 1)
     throw std::invalid_argument("ProfilePoly must contain exactly one profile alternative");
 
@@ -1221,7 +1310,47 @@ tesseract::common::Profile::ConstPtr fromMsg(const profile_msgs::ProfilePoly& ms
     return fromMsg(msg.trajopt_default_move.front());
   if (!msg.trajopt_default_composite.empty())
     return fromMsg(msg.trajopt_default_composite.front());
-  return fromMsg(msg.ompl_real_vector_move.front());
+  if (!msg.trajopt_osqp_solver.empty())
+    return fromMsg(msg.trajopt_osqp_solver.front());
+  if (!msg.trajopt_ifopt_default_move.empty())
+    return fromMsg(msg.trajopt_ifopt_default_move.front());
+  if (!msg.trajopt_ifopt_default_composite.empty())
+    return fromMsg(msg.trajopt_ifopt_default_composite.front());
+  if (!msg.trajopt_ifopt_osqp_solver.empty())
+    return fromMsg(msg.trajopt_ifopt_osqp_solver.front());
+  if (!msg.ompl_real_vector_move.empty())
+    return fromMsg(msg.ompl_real_vector_move.front());
+  if (!msg.descartes_default_move_float.empty())
+    return descartesMoveProfileFromMsg<float>(msg.descartes_default_move_float.front());
+  if (!msg.descartes_default_move_double.empty())
+    return descartesMoveProfileFromMsg<double>(msg.descartes_default_move_double.front());
+  if (!msg.descartes_ladder_graph_solver_float.empty())
+    return descartesSolverProfileFromMsg<float>(msg.descartes_ladder_graph_solver_float.front());
+  if (!msg.descartes_ladder_graph_solver_double.empty())
+    return descartesSolverProfileFromMsg<double>(msg.descartes_ladder_graph_solver_double.front());
+  if (!msg.simple_fixed_size.empty())
+    return fixedSizeProfileFromMsg<planners::SimplePlannerFixedSizeMoveProfile>(msg.simple_fixed_size.front());
+  if (!msg.simple_fixed_size_assign.empty())
+    return fixedSizeProfileFromMsg<planners::SimplePlannerFixedSizeAssignMoveProfile>(
+        msg.simple_fixed_size_assign.front());
+  if (!msg.simple_fixed_size_assign_no_ik.empty())
+    return fixedSizeProfileFromMsg<planners::SimplePlannerFixedSizeAssignNoIKMoveProfile>(
+        msg.simple_fixed_size_assign_no_ik.front());
+  if (!msg.simple_lvs.empty())
+    return lvsProfileFromMsg<planners::SimplePlannerLVSMoveProfile>(msg.simple_lvs.front());
+  if (!msg.simple_lvs_assign.empty())
+    return lvsProfileFromMsg<planners::SimplePlannerLVSAssignMoveProfile>(msg.simple_lvs_assign.front());
+  if (!msg.simple_lvs_assign_no_ik.empty())
+    return lvsProfileFromMsg<planners::SimplePlannerLVSAssignNoIKMoveProfile>(msg.simple_lvs_assign_no_ik.front());
+  if (!msg.simple_lvs_no_ik.empty())
+    return lvsProfileFromMsg<planners::SimplePlannerLVSNoIKMoveProfile>(msg.simple_lvs_no_ik.front());
+  if (!msg.min_length.empty())
+    return fromMsg(msg.min_length.front());
+  if (!msg.contact_check.empty())
+    return fromMsg(msg.contact_check.front());
+  if (!msg.iterative_spline_composite.empty())
+    return fromMsg(msg.iterative_spline_composite.front());
+  return fromMsg(msg.iterative_spline_move.front());
 }
 
 profile_msgs::ProfileDictionary toMsg(const tesseract::common::ProfileDictionary& profiles)

@@ -477,6 +477,34 @@ TEST(ProfileConversions, OMPLRealVectorMoveProfileRoundTrip)
   EXPECT_EQ(*cast_output, input);
 }
 
+TEST(ProfileConversions, MinLengthProfileRoundTrip)
+{
+  const tesseract::task_composer::MinLengthProfile input(25);
+
+  const auto msg = tesseract_planning_conversions::toMsg(input);
+  ASSERT_EQ(msg.min_length.size(), 1U);
+  EXPECT_EQ(msg.min_length.front(), 25);
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  ASSERT_NE(output, nullptr);
+  EXPECT_EQ(input, *output);
+
+  const auto poly = tesseract_planning_conversions::toMsg(static_cast<const tesseract::common::Profile&>(input));
+  ASSERT_EQ(poly.min_length.size(), 1U);
+  const auto from_poly = tesseract_planning_conversions::fromMsg(poly);
+  ASSERT_NE(from_poly, nullptr);
+  EXPECT_EQ(input, dynamic_cast<const tesseract::task_composer::MinLengthProfile&>(*from_poly));
+}
+
+TEST(ProfileConversions, MinLengthProfileRejectsNonPositiveLength)
+{
+  tesseract_planning_profile_msgs::msg::MinLengthProfile msg;
+  msg.min_length = { 0 };
+  EXPECT_THROW(tesseract_planning_conversions::fromMsg(msg), std::invalid_argument);
+  msg.min_length = { -3 };
+  EXPECT_THROW(tesseract_planning_conversions::fromMsg(msg), std::invalid_argument);
+}
+
 // Fields a client leaves out keep the Tesseract default, whatever an earlier request sent.
 
 TEST(ProfileConversions, CollisionCheckConfigFromMsgOverridesOnlyTheFieldsSent)
