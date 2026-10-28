@@ -1168,6 +1168,25 @@ fromMsg(const profile_msgs::OMPLRealVectorMoveProfile& msg)
   return profile;
 }
 
+profile_msgs::MinLengthProfile toMsg(const tesseract::task_composer::MinLengthProfile& profile)
+{
+  profile_msgs::MinLengthProfile msg;
+  msg.min_length = { profile.min_length };
+  return msg;
+}
+
+std::shared_ptr<tesseract::task_composer::MinLengthProfile> fromMsg(const profile_msgs::MinLengthProfile& msg)
+{
+  auto profile = std::make_shared<tesseract::task_composer::MinLengthProfile>();
+  if (const auto min_length = optionalElement(msg.min_length, "min_length"))
+  {
+    if (*min_length <= 0)
+      throw std::invalid_argument("MinLengthProfile min_length must be positive");
+    profile->min_length = static_cast<long>(*min_length);
+  }
+  return profile;
+}
+
 profile_msgs::ProfilePoly toMsg(const tesseract::common::Profile& profile)
 {
   profile_msgs::ProfilePoly msg;

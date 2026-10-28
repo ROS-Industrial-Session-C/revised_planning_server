@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(tesseract REQUIRED COMPONENTS common collision)
-find_package(tesseract_planning REQUIRED COMPONENTS command_language motion_planners_trajopt motion_planners_ompl task_composer)
+find_package(tesseract_planning REQUIRED COMPONENTS command_language motion_planners_simple motion_planners_trajopt motion_planners_trajopt_ifopt motion_planners_ompl motion_planners_descartes task_composer task_composer_planning time_parameterization_isp)
 find_package(tesseract_planning_instruction_msgs REQUIRED)
 find_package(tesseract_planning_profile_msgs REQUIRED)
 find_package(tesseract_rosutils REQUIRED)
@@ -19,6 +19,7 @@ find_package(trajectory_msgs REQUIRED)
 
 add_library(${PROJECT_NAME} SHARED
   src/instruction_conversions.cpp
+  src/pipeline_profile_conversions.cpp
   src/profile_conversions.cpp
   src/trajectory_conversions.cpp
 )
@@ -36,8 +37,13 @@ target_link_libraries(${PROJECT_NAME}
   tesseract::common
   tesseract::collision
   tesseract::command_language
+  tesseract::motion_planners_simple
   tesseract::motion_planners_trajopt
+  tesseract::motion_planners_trajopt_ifopt
   tesseract::motion_planners_ompl
+  tesseract::motion_planners_descartes
+  tesseract::task_composer_planning_nodes
+  tesseract::time_parameterization_isp
   tesseract_rosutils::tesseract_rosutils
   trajopt::trajopt_common
 )
@@ -103,6 +109,11 @@ if(BUILD_TESTING)
     test/test_profile_conversions.cpp
   )
   target_link_libraries(test_profile_conversions ${PROJECT_NAME})
+
+  ament_add_gtest(test_pipeline_profile_conversions
+    test/test_pipeline_profile_conversions.cpp
+  )
+  target_link_libraries(test_pipeline_profile_conversions ${PROJECT_NAME} rclcpp::rclcpp)
 
   ament_add_gtest(test_profile_dictionary_conversions
     test/test_profile_dictionary_conversions.cpp
