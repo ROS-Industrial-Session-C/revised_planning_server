@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <stdexcept>
+#include <string>
 
 #include <tesseract_planning_conversions/profile_conversions.hpp>
 
@@ -65,4 +67,31 @@ TEST(ProfileDictionaryConversions, RejectsDuplicateDictionaryKey)
   tesseract_planning_profile_msgs::msg::ProfileDictionary msg;
   msg.entries = { entry, entry };
   EXPECT_THROW(tesseract_planning_conversions::fromMsg(msg), std::invalid_argument);
+}
+
+TEST(ProfileDictionaryConversions, ErrorNamesTheOffendingEntry)
+{
+  tesseract_planning_profile_msgs::msg::OMPLRealVectorMoveProfile profile;
+  profile.solver_config = { tesseract_planning_profile_msgs::msg::OMPLSolverConfig() };
+  profile.solver_config.front().planning_time = { 0.0 };
+
+  tesseract_planning_profile_msgs::msg::ProfileEntry entry;
+  entry.profile_namespace = "OMPLMotionPlannerTask";
+  entry.profile_name = "BAD_ONE";
+  entry.profile.ompl_real_vector_move = { profile };
+
+  tesseract_planning_profile_msgs::msg::ProfileDictionary msg;
+  msg.entries = { entry };
+
+  try
+  {
+    tesseract_planning_conversions::fromMsg(msg);
+    FAIL() << "expected std::invalid_argument";
+  }
+  catch (const std::invalid_argument& error)
+  {
+    const std::string what = error.what();
+    EXPECT_NE(what.find("OMPLMotionPlannerTask/BAD_ONE"), std::string::npos) << what;
+    EXPECT_NE(what.find("planning_time must be positive"), std::string::npos) << what;
+  }
 }

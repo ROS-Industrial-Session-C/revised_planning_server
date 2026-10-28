@@ -1408,7 +1408,17 @@ tesseract::common::ProfileDictionary fromMsg(const profile_msgs::ProfileDictiona
     if (entry.profile_name.empty())
       throw std::invalid_argument("Profile name must not be empty");
 
-    const tesseract::common::Profile::ConstPtr profile = fromMsg(entry.profile);
+    // Name the entry in the error: a dictionary can hold dozens, and the planner-side message
+    // alone ("max_iter must be positive") would not say which one it came from.
+    tesseract::common::Profile::ConstPtr profile;
+    try
+    {
+      profile = fromMsg(entry.profile);
+    }
+    catch (const std::invalid_argument& e)
+    {
+      throw std::invalid_argument(entry.profile_namespace + "/" + entry.profile_name + ": " + e.what());
+    }
     const auto key = std::make_tuple(entry.profile_namespace, profile->getKey(), entry.profile_name);
     if (!seen.insert(key).second)
       throw std::invalid_argument("Duplicate profile dictionary entry: " + entry.profile_namespace + "/" +
