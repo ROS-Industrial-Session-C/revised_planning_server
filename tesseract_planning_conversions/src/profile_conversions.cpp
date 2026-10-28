@@ -2,6 +2,8 @@
 
 #include <tesseract_rosutils/conversions.h>
 
+#include "optional_fields.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -283,6 +285,13 @@ tesseract::collision::CollisionCheckExitType fromExitType(std::uint8_t value)
 }
 }  // namespace
 
+namespace
+{
+using detail::assignIfPresent;
+using detail::optionalElement;
+using detail::optionalMessage;
+}  // namespace
+
 profile_msgs::TrajOptCartesianWaypointConfig
 toMsg(const tesseract::motion_planners::TrajOptCartesianWaypointConfig& config)
 {
@@ -380,7 +389,7 @@ profile_msgs::ContactManagerConfig toMsg(const tesseract::collision::ContactMana
     msg.default_margin.push_back(config.default_margin.value());
   }
 
-  msg.pair_margin_override_type = toPairMarginOverride(config.pair_margin_override_type);
+  msg.pair_margin_override_type = { toPairMarginOverride(config.pair_margin_override_type) };
   for (const auto& [pair, margin] : config.pair_margin_data.getCollisionMargins())
   {
     profile_msgs::CollisionMarginPair pair_msg;
@@ -393,7 +402,7 @@ profile_msgs::ContactManagerConfig toMsg(const tesseract::collision::ContactMana
     return std::tie(lhs.first_link, lhs.second_link) < std::tie(rhs.first_link, rhs.second_link);
   });
 
-  msg.acm_override_type = toAcmOverride(config.acm_override_type);
+  msg.acm_override_type = { toAcmOverride(config.acm_override_type) };
   for (const auto& [pair, reason] : config.acm.getAllAllowedCollisions())
   {
     profile_msgs::AllowedCollisionEntry entry;
@@ -419,18 +428,13 @@ profile_msgs::ContactManagerConfig toMsg(const tesseract::collision::ContactMana
   return msg;
 }
 
-tesseract::collision::ContactManagerConfig fromMsg(const profile_msgs::ContactManagerConfig& msg)
+void applyMsg(tesseract::collision::ContactManagerConfig& config, const profile_msgs::ContactManagerConfig& msg)
 {
-  if (msg.default_margin.size() > 1)
-    throw std::invalid_argument("default_margin must contain at most one value");
+  if (const auto default_margin = optionalElement(msg.default_margin, "default_margin"))
+    config.default_margin = *default_margin;
 
-  tesseract::collision::ContactManagerConfig config;
-  if (!msg.default_margin.empty())
-  {
-    config.default_margin = msg.default_margin.front();
-  }
-
-  config.pair_margin_override_type = fromPairMarginOverride(msg.pair_margin_override_type);
+  if (const auto type = optionalElement(msg.pair_margin_override_type, "pair_margin_override_type"))
+    config.pair_margin_override_type = fromPairMarginOverride(*type);
   std::set<std::pair<std::string, std::string>> seen_margins;
   for (const auto& pair_msg : msg.pair_margins)
   {
@@ -440,7 +444,8 @@ tesseract::collision::ContactManagerConfig fromMsg(const profile_msgs::ContactMa
     config.pair_margin_data.setCollisionMargin(pair.first, pair.second, pair_msg.margin);
   }
 
-  config.acm_override_type = fromAcmOverride(msg.acm_override_type);
+  if (const auto type = optionalElement(msg.acm_override_type, "acm_override_type"))
+    config.acm_override_type = fromAcmOverride(*type);
   std::set<std::pair<std::string, std::string>> seen_allowed;
   for (const auto& entry : msg.allowed_collisions)
   {
@@ -459,6 +464,12 @@ tesseract::collision::ContactManagerConfig fromMsg(const profile_msgs::ContactMa
   }
 
   config.validate();
+}
+
+tesseract::collision::ContactManagerConfig fromMsg(const profile_msgs::ContactManagerConfig& msg)
+{
+  tesseract::collision::ContactManagerConfig config;
+  applyMsg(config, msg);
   return config;
 }
 
@@ -474,25 +485,33 @@ profile_msgs::ContactRequest toMsg(const tesseract::collision::ContactRequest& r
     throw std::invalid_argument("contact_limit must be positive for ContactTestType::LIMITED");
 
   profile_msgs::ContactRequest msg;
-  msg.test_type = toContactTestType(request.type);
-  msg.calculate_penetration = request.calculate_penetration;
-  msg.calculate_distance = request.calculate_distance;
-  msg.contact_limit = request.contact_limit;
+  msg.test_type = { toContactTestType(request.type) };
+  msg.calculate_penetration = { request.calculate_penetration };
+  msg.calculate_distance = { request.calculate_distance };
+  msg.contact_limit = { request.contact_limit };
   return msg;
+}
+
+void applyMsg(tesseract::collision::ContactRequest& request, const profile_msgs::ContactRequest& msg)
+{
+  if (const auto test_type = optionalElement(msg.test_type, "test_type"))
+    request.type = fromContactTestType(*test_type);
+  assignIfPresent(request.calculate_penetration, msg.calculate_penetration, "calculate_penetration");
+  assignIfPresent(request.calculate_distance, msg.calculate_distance, "calculate_distance");
+  if (const auto contact_limit = optionalElement(msg.contact_limit, "contact_limit"))
+  {
+    if (*contact_limit < 0)
+      throw std::invalid_argument("contact_limit must not be negative");
+    request.contact_limit = static_cast<long>(*contact_limit);
+  }
+  if (request.type == tesseract::collision::ContactTestType::LIMITED && request.contact_limit <= 0)
+    throw std::invalid_argument("contact_limit must be positive for TEST_LIMITED");
 }
 
 tesseract::collision::ContactRequest fromMsg(const profile_msgs::ContactRequest& msg)
 {
-  if (msg.contact_limit < 0)
-    throw std::invalid_argument("contact_limit must not be negative");
-
-  tesseract::collision::ContactRequest request(fromContactTestType(msg.test_type));
-  if (request.type == tesseract::collision::ContactTestType::LIMITED && msg.contact_limit <= 0)
-    throw std::invalid_argument("contact_limit must be positive for TEST_LIMITED");
-  request.calculate_penetration = msg.calculate_penetration;
-  request.calculate_distance = msg.calculate_distance;
-  request.contact_limit = static_cast<long>(msg.contact_limit);
-  request.is_valid = nullptr;
+  tesseract::collision::ContactRequest request;
+  applyMsg(request, msg);
   return request;
 }
 
@@ -502,25 +521,36 @@ profile_msgs::CollisionCheckConfig toMsg(const tesseract::collision::CollisionCh
     throw std::invalid_argument("longest_valid_segment_length must be positive");
 
   profile_msgs::CollisionCheckConfig msg;
-  msg.contact_request = toMsg(config.contact_request);
-  msg.evaluator_type = toEvaluatorType(config.type);
-  msg.longest_valid_segment_length = config.longest_valid_segment_length;
-  msg.check_program_mode = toProgramType(config.check_program_mode);
-  msg.exit_condition = toExitType(config.exit_condition);
+  msg.contact_request = { toMsg(config.contact_request) };
+  msg.evaluator_type = { toEvaluatorType(config.type) };
+  msg.longest_valid_segment_length = { config.longest_valid_segment_length };
+  msg.check_program_mode = { toProgramType(config.check_program_mode) };
+  msg.exit_condition = { toExitType(config.exit_condition) };
   return msg;
+}
+
+void applyMsg(tesseract::collision::CollisionCheckConfig& config, const profile_msgs::CollisionCheckConfig& msg)
+{
+  if (const auto* contact_request = optionalMessage(msg.contact_request, "contact_request"))
+    applyMsg(config.contact_request, *contact_request);
+  if (const auto type = optionalElement(msg.evaluator_type, "evaluator_type"))
+    config.type = fromEvaluatorType(*type);
+  if (const auto length = optionalElement(msg.longest_valid_segment_length, "longest_valid_segment_length"))
+  {
+    if (*length <= 0)
+      throw std::invalid_argument("longest_valid_segment_length must be positive");
+    config.longest_valid_segment_length = *length;
+  }
+  if (const auto mode = optionalElement(msg.check_program_mode, "check_program_mode"))
+    config.check_program_mode = fromProgramType(*mode);
+  if (const auto exit = optionalElement(msg.exit_condition, "exit_condition"))
+    config.exit_condition = fromExitType(*exit);
 }
 
 tesseract::collision::CollisionCheckConfig fromMsg(const profile_msgs::CollisionCheckConfig& msg)
 {
-  if (msg.longest_valid_segment_length <= 0)
-    throw std::invalid_argument("longest_valid_segment_length must be positive");
-
   tesseract::collision::CollisionCheckConfig config;
-  config.contact_request = fromMsg(msg.contact_request);
-  config.type = fromEvaluatorType(msg.evaluator_type);
-  config.longest_valid_segment_length = msg.longest_valid_segment_length;
-  config.check_program_mode = fromProgramType(msg.check_program_mode);
-  config.exit_condition = fromExitType(msg.exit_condition);
+  applyMsg(config, msg);
   return config;
 }
 

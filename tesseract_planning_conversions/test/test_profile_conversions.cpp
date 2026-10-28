@@ -427,3 +427,24 @@ TEST(ProfileConversions, OMPLRealVectorMoveProfileRoundTrip)
   ASSERT_NE(cast_output, nullptr);
   EXPECT_EQ(*cast_output, input);
 }
+
+// Fields a client leaves out keep the Tesseract default, whatever an earlier request sent.
+
+TEST(ProfileConversions, CollisionCheckConfigFromMsgOverridesOnlyTheFieldsSent)
+{
+  tesseract_planning_profile_msgs::msg::CollisionCheckConfig msg;
+  msg.longest_valid_segment_length = { 0.05 };
+
+  tesseract::collision::CollisionCheckConfig target;
+  target.type = tesseract::collision::CollisionEvaluatorType::LVS_CONTINUOUS;
+  tesseract_planning_conversions::applyMsg(target, msg);
+
+  EXPECT_DOUBLE_EQ(target.longest_valid_segment_length, 0.05);
+  // Not in the message: left as the target had it.
+  EXPECT_EQ(target.type, tesseract::collision::CollisionEvaluatorType::LVS_CONTINUOUS);
+
+  // fromMsg is applyMsg onto a default-constructed object.
+  const auto fresh = tesseract_planning_conversions::fromMsg(msg);
+  EXPECT_EQ(fresh.type, tesseract::collision::CollisionCheckConfig().type);
+  EXPECT_DOUBLE_EQ(fresh.longest_valid_segment_length, 0.05);
+}

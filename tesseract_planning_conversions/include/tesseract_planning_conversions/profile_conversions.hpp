@@ -389,6 +389,28 @@ toMsg(const tesseract::common::ProfileDictionary& profiles);
 TESSERACT_PLANNING_CONVERSIONS_PUBLIC
 tesseract::common::ProfileDictionary
 fromMsg(const tesseract_planning_profile_msgs::msg::ProfileDictionary& msg);
+
+/**
+ * @name Apply onto an existing object
+ *
+ * Every optional message field (a bounded sequence of at most one element) that the message carries
+ * overwrites the matching field of `target`; a field the message leaves out keeps the value `target`
+ * already has. `fromMsg` for the same type is this applied to a default-constructed object.
+ * @throws std::invalid_argument for a value that is out of range.
+ * @{
+ */
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+void applyMsg(tesseract::collision::ContactManagerConfig& target,
+              const tesseract_planning_profile_msgs::msg::ContactManagerConfig& msg);
+
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+void applyMsg(tesseract::collision::ContactRequest& target,
+              const tesseract_planning_profile_msgs::msg::ContactRequest& msg);
+
+TESSERACT_PLANNING_CONVERSIONS_PUBLIC
+void applyMsg(tesseract::collision::CollisionCheckConfig& target,
+              const tesseract_planning_profile_msgs::msg::CollisionCheckConfig& msg);
+/** @} */
 }  // namespace tesseract_planning_conversions
 
 #endif  // TESSERACT_PLANNING_CONVERSIONS__PROFILE_CONVERSIONS_HPP_

@@ -69,12 +69,11 @@ TEST(CollisionConversions, OptionalDefaultMargin)
 TEST(CollisionConversions, RejectsInvalidInput)
 {
   tesseract_planning_profile_msgs::msg::CollisionCheckConfig check_msg;
-  check_msg.evaluator_type = 255;
+  check_msg.evaluator_type = { 255 };
   EXPECT_THROW(tesseract_planning_conversions::fromMsg(check_msg), std::invalid_argument);
 
   tesseract_planning_profile_msgs::msg::ContactManagerConfig manager_msg;
-  manager_msg.pair_margin_override_type =
-      tesseract_planning_profile_msgs::msg::ContactManagerConfig::PAIR_MARGIN_MODIFY;
+  manager_msg.pair_margin_override_type = { tesseract_planning_profile_msgs::msg::ContactManagerConfig::PAIR_MARGIN_MODIFY };
   tesseract_planning_profile_msgs::msg::CollisionMarginPair first;
   first.first_link = "link_a";
   first.second_link = "link_b";
