@@ -352,10 +352,14 @@ TEST(ProfileConversions, OMPLSolverConfigRoundTripSingleRRTConnect)
   input.planners = { rrt_connect };
 
   const auto msg = tesseract_planning_conversions::toMsg(input);
-  EXPECT_DOUBLE_EQ(msg.planning_time, 2.5);
-  EXPECT_EQ(msg.max_solutions, 3);
-  EXPECT_TRUE(msg.simplify);
-  EXPECT_FALSE(msg.optimize);
+  ASSERT_EQ(msg.planning_time.size(), 1U);
+  EXPECT_DOUBLE_EQ(msg.planning_time.front(), 2.5);
+  ASSERT_EQ(msg.max_solutions.size(), 1U);
+  EXPECT_EQ(msg.max_solutions.front(), 3);
+  ASSERT_EQ(msg.simplify.size(), 1U);
+  EXPECT_TRUE(msg.simplify.front());
+  ASSERT_EQ(msg.optimize.size(), 1U);
+  EXPECT_FALSE(msg.optimize.front());
   ASSERT_EQ(msg.planners.size(), 1U);
   ASSERT_EQ(msg.planners.front().rrt_connect.size(), 1U);
   ASSERT_EQ(msg.planners.front().rrt_connect.front().range.size(), 1U);
@@ -399,10 +403,47 @@ TEST(ProfileConversions, OMPLSolverConfigToMsgRejectsNullPlanner)
 TEST(ProfileConversions, OMPLSolverConfigFromMsgRejectsNonPositivePlanningTime)
 {
   tesseract_planning_profile_msgs::msg::OMPLSolverConfig msg;
-  msg.planning_time = 0.0;
-  msg.max_solutions = 1;
+  msg.planning_time = { 0.0 };
+  msg.max_solutions = { 1 };
 
   EXPECT_THROW(tesseract_planning_conversions::fromMsg(msg), std::invalid_argument);
+}
+
+TEST(ProfileConversions, OMPLRealVectorMoveProfileFromMsgOverridesOnlyTheFieldsSent)
+{
+  // Only planning_time is sent: every other field must keep the Tesseract default, not the value of an
+  // earlier request and not a message default.
+  tesseract_planning_profile_msgs::msg::OMPLRealVectorMoveProfile msg;
+  msg.solver_config = { tesseract_planning_profile_msgs::msg::OMPLSolverConfig() };
+  msg.solver_config.front().planning_time = { 1.5 };
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  ASSERT_NE(output, nullptr);
+
+  tesseract::motion_planners::OMPLRealVectorMoveProfile expected;
+  expected.solver_config.planning_time = 1.5;
+  EXPECT_EQ(*output, expected);
+}
+
+TEST(ProfileConversions, OMPLRealVectorMoveProfileFromMsgWithNothingSentIsTheTesseractDefault)
+{
+  const auto output =
+      tesseract_planning_conversions::fromMsg(tesseract_planning_profile_msgs::msg::OMPLRealVectorMoveProfile());
+  ASSERT_NE(output, nullptr);
+  EXPECT_EQ(*output, tesseract::motion_planners::OMPLRealVectorMoveProfile());
+}
+
+TEST(ProfileConversions, OMPLRealVectorMoveProfileFromMsgSentPlannersReplaceTheDefaultOnes)
+{
+  tesseract_planning_profile_msgs::msg::OMPLRealVectorMoveProfile msg;
+  msg.solver_config = { tesseract_planning_profile_msgs::msg::OMPLSolverConfig() };
+  tesseract_planning_profile_msgs::msg::OMPLPlannerConfiguratorPoly planner;
+  planner.rrt_connect = { tesseract_planning_profile_msgs::msg::RRTConnectConfigurator() };
+  msg.solver_config.front().planners = { planner };
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  ASSERT_NE(output, nullptr);
+  EXPECT_EQ(output->solver_config.planners.size(), 1U);
 }
 
 TEST(ProfileConversions, OMPLRealVectorMoveProfileRoundTrip)
@@ -476,4 +517,20 @@ TEST(ProfileConversions, BiTRRTCostThresholdLeftOutKeepsTheDefaultInfinity)
   EXPECT_TRUE(std::isinf(tesseract_planning_conversions::fromMsg(msg)->cost_threshold));
   msg.cost_threshold = { 3.5 };
   EXPECT_DOUBLE_EQ(tesseract_planning_conversions::fromMsg(msg)->cost_threshold, 3.5);
+}
+
+TEST(ProfileConversions, OMPLProfileCollisionConfigsFromMsgOverrideOnlyTheFieldsSent)
+{
+  tesseract_planning_profile_msgs::msg::OMPLRealVectorMoveProfile msg;
+  msg.collision_check_config = { tesseract_planning_profile_msgs::msg::CollisionCheckConfig() };
+  msg.collision_check_config.front().longest_valid_segment_length = { 0.02 };
+  msg.contact_manager_config = { tesseract_planning_profile_msgs::msg::ContactManagerConfig() };
+  msg.contact_manager_config.front().default_margin = { 0.01 };
+
+  const auto output = tesseract_planning_conversions::fromMsg(msg);
+  ASSERT_NE(output, nullptr);
+  tesseract::motion_planners::OMPLRealVectorMoveProfile expected;
+  expected.collision_check_config.longest_valid_segment_length = 0.02;
+  expected.contact_manager_config.default_margin = 0.01;
+  EXPECT_EQ(*output, expected);
 }

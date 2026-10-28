@@ -1020,13 +1020,43 @@ fromMsg(const profile_msgs::OMPLPlannerConfiguratorPoly& msg)
   return fromMsg(msg.spars.front());
 }
 
+namespace
+{
+/// Overwrite only the fields the message carries; the rest of `config` is left as it is.
+void applyMsg(tesseract::motion_planners::OMPLSolverConfig& config, const profile_msgs::OMPLSolverConfig& msg)
+{
+  if (const auto planning_time = optionalElement(msg.planning_time, "planning_time"))
+  {
+    if (*planning_time <= 0)
+      throw std::invalid_argument("planning_time must be positive");
+    config.planning_time = *planning_time;
+  }
+  if (const auto max_solutions = optionalElement(msg.max_solutions, "max_solutions"))
+  {
+    if (*max_solutions <= 0)
+      throw std::invalid_argument("max_solutions must be positive");
+    config.max_solutions = *max_solutions;
+  }
+  assignIfPresent(config.simplify, msg.simplify, "simplify");
+  assignIfPresent(config.optimize, msg.optimize, "optimize");
+
+  // An empty list keeps the planners `config` already has; a non-empty one replaces them.
+  if (!msg.planners.empty())
+  {
+    config.planners.clear();
+    for (const auto& planner_msg : msg.planners)
+      config.planners.push_back(fromMsg(planner_msg));
+  }
+}
+}  // namespace
+
 profile_msgs::OMPLSolverConfig toMsg(const tesseract::motion_planners::OMPLSolverConfig& config)
 {
   profile_msgs::OMPLSolverConfig msg;
-  msg.planning_time = config.planning_time;
-  msg.max_solutions = config.max_solutions;
-  msg.simplify = config.simplify;
-  msg.optimize = config.optimize;
+  msg.planning_time = { config.planning_time };
+  msg.max_solutions = { config.max_solutions };
+  msg.simplify = { config.simplify };
+  msg.optimize = { config.optimize };
 
   for (const auto& planner : config.planners)
   {
@@ -1040,39 +1070,33 @@ profile_msgs::OMPLSolverConfig toMsg(const tesseract::motion_planners::OMPLSolve
 
 tesseract::motion_planners::OMPLSolverConfig fromMsg(const profile_msgs::OMPLSolverConfig& msg)
 {
-  if (msg.planning_time <= 0)
-    throw std::invalid_argument("planning_time must be positive");
-  if (msg.max_solutions <= 0)
-    throw std::invalid_argument("max_solutions must be positive");
-
+  // A default-constructed config: every field the message omits keeps its Tesseract default.
   tesseract::motion_planners::OMPLSolverConfig config;
-  config.planning_time = msg.planning_time;
-  config.max_solutions = msg.max_solutions;
-  config.simplify = msg.simplify;
-  config.optimize = msg.optimize;
-
-  for (const auto& planner_msg : msg.planners)
-    config.planners.push_back(fromMsg(planner_msg));
-
+  applyMsg(config, msg);
   return config;
 }
 
 profile_msgs::OMPLRealVectorMoveProfile toMsg(const tesseract::motion_planners::OMPLRealVectorMoveProfile& profile)
 {
   profile_msgs::OMPLRealVectorMoveProfile msg;
-  msg.solver_config = toMsg(profile.solver_config);
-  msg.contact_manager_config = toMsg(profile.contact_manager_config);
-  msg.collision_check_config = toMsg(profile.collision_check_config);
+  msg.solver_config = { toMsg(profile.solver_config) };
+  msg.contact_manager_config = { toMsg(profile.contact_manager_config) };
+  msg.collision_check_config = { toMsg(profile.collision_check_config) };
   return msg;
 }
 
 std::shared_ptr<tesseract::motion_planners::OMPLRealVectorMoveProfile>
 fromMsg(const profile_msgs::OMPLRealVectorMoveProfile& msg)
 {
+  // The default-constructed profile carries the Tesseract defaults; a config the message omits keeps them.
   auto profile = std::make_shared<tesseract::motion_planners::OMPLRealVectorMoveProfile>();
-  profile->solver_config = fromMsg(msg.solver_config);
-  profile->contact_manager_config = fromMsg(msg.contact_manager_config);
-  profile->collision_check_config = fromMsg(msg.collision_check_config);
+  // Each config the message carries is applied onto the profile's own copy, field by field.
+  if (const auto* solver_config = optionalMessage(msg.solver_config, "solver_config"))
+    applyMsg(profile->solver_config, *solver_config);
+  if (const auto* contact_manager_config = optionalMessage(msg.contact_manager_config, "contact_manager_config"))
+    applyMsg(profile->contact_manager_config, *contact_manager_config);
+  if (const auto* collision_check_config = optionalMessage(msg.collision_check_config, "collision_check_config"))
+    applyMsg(profile->collision_check_config, *collision_check_config);
   return profile;
 }
 
