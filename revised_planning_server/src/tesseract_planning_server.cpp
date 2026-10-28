@@ -275,6 +275,14 @@ void TesseractPlanningServer::onStructuredMotionPlanningCallback(
             merged->addProfile(ns, profile_name, profile);
         }
       request_profiles = std::move(merged);
+
+      std::ostringstream applied;
+      for (const auto& entry : request.profiles.entries)
+        applied << " " << entry.profile_namespace << "/" << entry.profile_name;
+      RCLCPP_INFO(node_->get_logger(),
+                  "Applied %zu request-specific profile override(s):%s",
+                  request.profiles.entries.size(),
+                  applied.str().c_str());
     }
     catch (const std::exception& e)
     {
