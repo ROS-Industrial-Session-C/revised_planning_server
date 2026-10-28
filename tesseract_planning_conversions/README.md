@@ -73,8 +73,42 @@ supports conversion in both directions through `toMsg()` and `fromMsg()`.
 | `TrajOptCollisionConfig` | `trajopt_common::TrajOptCollisionConfig` |
 | `TrajOptDefaultMoveProfile` | `tesseract::motion_planners::TrajOptDefaultMoveProfile` |
 | `TrajOptDefaultCompositeProfile` | `tesseract::motion_planners::TrajOptDefaultCompositeProfile` |
-| `ProfilePoly` | Supported concrete `tesseract::common::Profile` objects |
+| `OSQPSolverSettings` | `OSQPSettings` (`toMsg()`, and `applyMsg()` onto default-constructed settings) |
+| `TrajOptSQPParameters` | `sco::BasicTrustRegionSQPParameters` |
+| `TrajOptIfoptSQPParameters` | `trajopt_sqp::SQPParameters` |
+| `TrajOptOSQPSolverProfile` | `tesseract::motion_planners::TrajOptOSQPSolverProfile` |
+| `TrajOptIfoptDefaultMoveProfile` | `tesseract::motion_planners::TrajOptIfoptDefaultMoveProfile` |
+| `TrajOptIfoptDefaultCompositeProfile` | `tesseract::motion_planners::TrajOptIfoptDefaultCompositeProfile` |
+| `TrajOptIfoptOSQPSolverProfile` | `tesseract::motion_planners::TrajOptIfoptOSQPSolverProfile` |
+| `SimplePlannerFixedSizeProfile` | the three `SimplePlannerFixedSize*MoveProfile` classes (`fixedSizeProfileFromMsg<Class>()`) |
+| `SimplePlannerLVSProfile` | the four `SimplePlannerLVS*MoveProfile` classes (`lvsProfileFromMsg<Class>()`) |
+| `DescartesDefaultMoveProfile` | `DescartesDefaultMoveProfile<float>` and `<double>` (`descartesMoveProfileFromMsg<FloatType>()`) |
+| `DescartesLadderGraphSolverProfile` | `DescartesLadderGraphSolverProfile<float>` and `<double>` (`descartesSolverProfileFromMsg<FloatType>()`) |
+| `MinLengthProfile` | `tesseract::task_composer::MinLengthProfile` |
+| `ContactCheckProfile` | `tesseract::task_composer::ContactCheckProfile` |
+| `IterativeSplineParameterizationCompositeProfile` | `tesseract::time_parameterization::IterativeSplineParameterizationCompositeProfile` |
+| `IterativeSplineParameterizationMoveProfile` | `tesseract::time_parameterization::IterativeSplineParameterizationMoveProfile` |
+| `ProfilePoly` | Supported concrete `tesseract::common::Profile` objects (22 alternatives) |
 | `ProfileDictionary` | `tesseract::common::ProfileDictionary` |
+
+Where one message stands for several native classes (the Simple planner and Descartes
+rows), the class is chosen by the `ProfilePoly` field, and the templated `fromMsg`
+helpers take the class as a template argument. `ProfilePoly` and
+`ProfileDictionary` do this dispatch for you.
+
+Every setting in a profile message is an optional field: a sequence of at most one
+element (`float64[<=1] planning_time`). `fromMsg` starts from the default-constructed
+Tesseract object and overwrites only the fields the message carries, so a field left
+out keeps the Tesseract default and nothing carries over from an earlier request.
+`applyMsg(target, msg)` does the same onto an existing object. The nested configs of
+the TrajOpt and Ifopt move profiles, the Descartes contact manager configs and the
+`ContactCheck` configs are the exception: a config that is sent replaces the profile's
+copy and starts from the plain config defaults (so a cost config that is sent is
+enabled).
+
+Conversion errors from `fromMsg(ProfileDictionary)` are `std::invalid_argument` and
+begin with `<namespace>/<name>:`, so a request with many profiles says which one
+was rejected.
 
 ### Service conversions
 
