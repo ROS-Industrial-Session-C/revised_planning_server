@@ -1,0 +1,65 @@
+# Docker
+
+Runs the revised planning server and the trajectory conversion service. MoveIt,
+ros2_control and robot_state_publisher are not started here.
+
+## Images
+
+`Dockerfile` has two stages:
+
+- `tesseract_ros2` → `tesseract_ros2:jazzy-0.35`: the upstream
+  `ghcr.io/tesseract-robotics/tesseract_ros2:jazzy-0.35` image plus the packages
+  in `dependencies.repos` (typed planning interfaces and the patched
+  `tesseract_rosutils`).
+- `tesseract_ros2_moveit_simple_planning_server` →
+  `tesseract_ros2_moveit_simple_planning_server:jazzy-0.35`: builds
+  `revised_planning_server` and `tesseract_planning_conversions` from this
+  repository on top of the first stage.
+
+The dependencies are cloned over SSH, so an SSH agent with access to the
+repositories is required during the build.
+
+```sh
+export CURRENT_UID="$(id -u):$(id -g)"
+docker compose build                                   # final image
+docker compose --profile base build tesseract_ros2     # also tag the first stage
+```
+
+## Robot configuration
+
+All robot specific settings live in `.env`:
+
+| Variable | Purpose |
+| --- | --- |
+| `EXTRA_APT_PACKAGES` | Apt packages the descriptions need (build time). |
+| `ROBOT_DESCRIPTIONS_DIR` | Host directory with the description source packages. |
+| `ROBOT_DESCRIPTION_FILE` | URDF or xacro file. |
+| `ROBOT_DESCRIPTION_SEMANTIC_FILE` | SRDF or xacro file. |
+| `KINEMATICS_PLUGINS_FILE` | Tesseract kinematics plugin config; replaces the one in the SRDF. |
+| `INITIAL_POSITIONS_FILE` | Optional, passed to xacro as `initial_positions_file:=`. |
+| `XACRO_ARGS` | Optional extra xacro arguments (`name:=value ...`). |
+
+File settings accept `package://<package>/<path>` or an absolute path inside the
+container. `ROBOT_DESCRIPTIONS_DIR` is mounted read-only and built with colcon
+each time the planning server container starts; the build output is cached in
+the `robot_descriptions` volume. After switching to a different descriptions
+directory, remove the stale cache with `docker compose down -v`.
+
+## Run
+
+```sh
+docker compose up -d revised_planning_server trajectory_conversion_service
+docker compose logs -f revised_planning_server
+```
+
+Interactive shell with the same environment:
+
+```sh
+docker compose run --rm revised_planning_server bash
+```
+
+Stop and remove the containers:
+
+```sh
+docker compose down
+```

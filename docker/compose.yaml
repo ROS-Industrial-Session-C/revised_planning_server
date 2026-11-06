@@ -1,0 +1,78 @@
+name: revised_planning_server
+
+x-build: &build
+  context: ..
+  dockerfile: docker/Dockerfile
+  target: tesseract_ros2_moveit_simple_planning_server
+  ssh:
+    - default
+  args:
+    CURRENT_UID: ${CURRENT_UID:-1000:1000}
+    EXTRA_APT_PACKAGES: ${EXTRA_APT_PACKAGES:-}
+
+x-ros-environment: &ros-environment
+  ROS_LOG_DIR: /tmp
+  RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+
+x-service: &service
+  image: tesseract_ros2_moveit_simple_planning_server:jazzy-0.35
+  build: *build
+  network_mode: host
+  ipc: host
+  environment: *ros-environment
+
+services:
+  # Intermediate image (first Dockerfile stage), only built on request.
+  tesseract_ros2:
+    image: tesseract_ros2:jazzy-0.35
+    build:
+      <<: *build
+      target: tesseract_ros2
+    profiles:
+      - base
+
+  revised_planning_server:
+    <<: *service
+    container_name: revised_planning_server
+    hostname: revised_planning_server
+    environment:
+      <<: *ros-environment
+      ROBOT_DESCRIPTIONS_SRC: /robot_descriptions/src
+      ROBOT_DESCRIPTION_FILE: ${ROBOT_DESCRIPTION_FILE:?set ROBOT_DESCRIPTION_FILE in .env}
+      ROBOT_DESCRIPTION_SEMANTIC_FILE: ${ROBOT_DESCRIPTION_SEMANTIC_FILE:?set ROBOT_DESCRIPTION_SEMANTIC_FILE in .env}
+      KINEMATICS_PLUGINS_FILE: ${KINEMATICS_PLUGINS_FILE:-}
+      INITIAL_POSITIONS_FILE: ${INITIAL_POSITIONS_FILE:-}
+      XACRO_ARGS: ${XACRO_ARGS:-}
+      PUBLISH_ENVIRONMENT: ${PUBLISH_ENVIRONMENT:-true}
+      MONITOR_NAMESPACE: ${MONITOR_NAMESPACE:-revised_planning_server}
+    volumes:
+      - ${ROBOT_DESCRIPTIONS_DIR:?set ROBOT_DESCRIPTIONS_DIR in .env}:/robot_descriptions/src:ro
+      - robot_descriptions:/opt/robot_descriptions
+    # ros2 launch rejects empty arguments, so optional ones are only passed when set.
+    command:
+      - bash
+      - -c
+      - >-
+        exec ros2 launch revised_planning_server simple_planning_server.launch.py
+        robot_description_file:="$${ROBOT_DESCRIPTION_FILE}"
+        robot_description_semantic_file:="$${ROBOT_DESCRIPTION_SEMANTIC_FILE}"
+        publish_environment:="$${PUBLISH_ENVIRONMENT}"
+        monitor_namespace:="$${MONITOR_NAMESPACE}"
+        $${KINEMATICS_PLUGINS_FILE:+kinematics_plugins_file:="$${KINEMATICS_PLUGINS_FILE}"}
+        $${INITIAL_POSITIONS_FILE:+initial_positions_file:="$${INITIAL_POSITIONS_FILE}"}
+        $${XACRO_ARGS:+xacro_args:="$${XACRO_ARGS}"}
+
+  trajectory_conversion_service:
+    <<: *service
+    container_name: revised_planning_server_trajectory_conversion
+    hostname: revised_planning_server_trajectory_conversion
+    command:
+      - ros2
+      - run
+      - tesseract_planning_conversions
+      - instruction_conversion_service
+
+volumes:
+  # Build cache for the mounted robot descriptions.
+  robot_descriptions:

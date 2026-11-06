@@ -1,0 +1,8 @@
+# Only send what the Dockerfile copies.
+*
+!docker/dependencies.repos
+!docker/entrypoint.sh
+!revised_planning_server/
+!tesseract_planning_conversions/
+**/__pycache__
+**/*.py[cod]
