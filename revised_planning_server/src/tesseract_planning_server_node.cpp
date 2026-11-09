@@ -81,11 +81,23 @@ int main(int argc, char** argv)
   cache_size = node->declare_parameter("cache_size", cache_size);
   cache_refresh_rate = node->declare_parameter("cache_refresh_rate", cache_refresh_rate);
   std::string task_composer_config = node->declare_parameter("task_composer_config", "");
+  // Empty keeps the environment at its initial state; set e.g. "/joint_states" to follow a robot
+  std::string joint_state_topic = node->declare_parameter("joint_state_topic", "");
 
   std::shared_ptr<revised_planning_server::TesseractPlanningServer> planning_server =
       std::make_shared<TesseractPlanningServer>(node, ROBOT_DESCRIPTION_PARAM, monitor_namespace);
 
   planning_server->getEnvironmentCache().setCacheSize(cache_size);
+
+  // Track the robot so the environment (and the state it publishes) follows the joint states.
+  // TF is left to the robot's robot_state_publisher.
+  if (!joint_state_topic.empty())
+  {
+    planning_server->getEnvironmentMonitor().startStateMonitor(joint_state_topic, false);
+    // startStateMonitor() cancels the timer that applies throttled joint state updates, so the
+    // last state of a motion would be dropped. Recreate it with the default rate.
+    planning_server->getEnvironmentMonitor().setStateUpdateFrequency(10);
+  }
 
   if (publish_environment)
     planning_server->getEnvironmentMonitor().startPublishingEnvironment();

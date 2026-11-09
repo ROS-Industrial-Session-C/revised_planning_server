@@ -52,6 +52,26 @@ docker compose up -d revised_planning_server trajectory_conversion_service
 docker compose logs -f revised_planning_server
 ```
 
+`robot_rviz` starts RViz with the TesseractWorkbench display, showing the
+environment published by the planning server and the joint states on
+`/joint_states`. It needs X11 (`DISPLAY`, `XAUTHORITY`) and the host's
+`VIDEO_GID` / `RENDER_GID` from `.env`:
+
+```sh
+docker compose up -d robot_rviz
+```
+
+The controller manager and `robot_state_publisher` are not part of this setup.
+For the UR cell, start the mock hardware from `simple_ur_cell/docker` first:
+
+```sh
+docker compose up -d simple_ur_cell_mock   # in simple_ur_cell/docker
+```
+
+After a network change (WiFi, VPN, suspend) recreate the containers with
+`docker compose up -d --force-recreate`, since DDS keeps the address it
+started with.
+
 Interactive shell with the same environment:
 
 ```sh

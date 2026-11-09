@@ -132,6 +132,7 @@ def _launch_setup(context):
                     'task_composer_config': _resolve_path(
                         arg('task_composer_config')
                     ),
+                    'joint_state_topic': LaunchConfiguration('joint_state_topic'),
                 },
             ],
         ),
@@ -190,6 +191,14 @@ def generate_launch_description():
                 'monitor_namespace', default_value='revised_planning_server'
             ),
             DeclareLaunchArgument('publish_environment', default_value='false'),
+            DeclareLaunchArgument(
+                'joint_state_topic',
+                default_value='',
+                description=(
+                    'Joint state topic the environment follows, e.g. /joint_states. '
+                    'Empty keeps the initial state.'
+                ),
+            ),
             OpaqueFunction(function=_launch_setup),
         ]
     )
