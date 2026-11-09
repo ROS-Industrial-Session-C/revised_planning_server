@@ -8,12 +8,21 @@ x-build: &build
     - default
   args:
     CURRENT_UID: ${CURRENT_UID:-1000:1000}
-    EXTRA_APT_PACKAGES: ${EXTRA_APT_PACKAGES:-}
 
 x-ros-environment: &ros-environment
   ROS_LOG_DIR: /tmp
   RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_fastrtps_cpp}
   ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-0}
+
+# The robot descriptions: a data-only image (e.g. simple_ur_cell_descriptions:jazzy) with an ament
+# prefix in /opt/robot_descriptions, mounted read-only. entrypoint.sh appends it to
+# AMENT_PREFIX_PATH.
+x-robot-descriptions: &volume-robot-descriptions
+  type: image
+  source: ${ROBOT_DESCRIPTIONS_IMAGE:?set ROBOT_DESCRIPTIONS_IMAGE in .env}
+  target: /opt/robot_descriptions
+  image:
+    subpath: opt/robot_descriptions
 
 x-service: &service
   image: tesseract_ros2_moveit_simple_planning_server:jazzy-0.35
@@ -38,7 +47,6 @@ services:
     hostname: revised_planning_server
     environment:
       <<: *ros-environment
-      ROBOT_DESCRIPTIONS_SRC: /robot_descriptions/src
       ROBOT_DESCRIPTION_FILE: ${ROBOT_DESCRIPTION_FILE:?set ROBOT_DESCRIPTION_FILE in .env}
       ROBOT_DESCRIPTION_SEMANTIC_FILE: ${ROBOT_DESCRIPTION_SEMANTIC_FILE:?set ROBOT_DESCRIPTION_SEMANTIC_FILE in .env}
       KINEMATICS_PLUGINS_FILE: ${KINEMATICS_PLUGINS_FILE:-}
@@ -48,8 +56,7 @@ services:
       MONITOR_NAMESPACE: ${MONITOR_NAMESPACE:-revised_planning_server}
       JOINT_STATE_TOPIC: ${JOINT_STATE_TOPIC:-}
     volumes:
-      - &volume-robot-descriptions-src ${ROBOT_DESCRIPTIONS_DIR:?set ROBOT_DESCRIPTIONS_DIR in .env}:/robot_descriptions/src:ro
-      - robot_descriptions:/opt/robot_descriptions
+      - *volume-robot-descriptions
     # ros2 launch rejects empty arguments, so optional ones are only passed when set.
     command:
       - bash
@@ -83,13 +90,11 @@ services:
     hostname: revised_planning_server_rviz
     environment:
       <<: *ros-environment
-      ROBOT_DESCRIPTIONS_SRC: /robot_descriptions/src
       RVIZ_CONFIG_FILE: ${RVIZ_CONFIG_FILE:-package://revised_planning_server/config/revised_planning_server_monitor.rviz}
       DISPLAY: ${DISPLAY:?DISPLAY is not set}
       XAUTHORITY: ${XAUTHORITY:?XAUTHORITY is not set}
     volumes:
-      - *volume-robot-descriptions-src
-      - robot_descriptions_rviz:/opt/robot_descriptions
+      - *volume-robot-descriptions
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
       - ${XAUTHORITY}:${XAUTHORITY}:ro
     devices:
@@ -103,8 +108,3 @@ services:
       - >-
         exec ros2 launch revised_planning_server simple_robot_rviz.launch.py
         rviz_config_file:="$${RVIZ_CONFIG_FILE}"
-
-volumes:
-  # Build caches for the mounted robot descriptions, one per container.
-  robot_descriptions:
-  robot_descriptions_rviz:

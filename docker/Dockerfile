@@ -69,12 +69,9 @@ USER tesseract
 
 
 # Revised planning server and trajectory conversion service. Robot descriptions
-# are not part of the image; entrypoint.sh builds them from a runtime mount.
+# are not part of the image; they come from a descriptions image mounted at
+# runtime (see compose.yaml and entrypoint.sh).
 FROM tesseract_ros2 AS tesseract_ros2_moveit_simple_planning_server
-
-ARG CURRENT_UID=1000:1000
-# Apt packages the mounted robot descriptions depend on, e.g. ros-jazzy-ur-description.
-ARG EXTRA_APT_PACKAGES=""
 
 USER root
 
@@ -86,14 +83,6 @@ RUN cd /opt/revised_planning_server \
     && colcon build \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
     && rm -rf build log src
-
-RUN if [ -n "${EXTRA_APT_PACKAGES}" ]; then \
-      apt-get update \
-      && apt-get install -y --no-install-recommends ${EXTRA_APT_PACKAGES} \
-      && rm -rf /var/lib/apt/lists/*; \
-    fi
-
-RUN install -d -o "${CURRENT_UID%%:*}" -g "${CURRENT_UID##*:}" /opt/robot_descriptions
 
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 

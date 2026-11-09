@@ -31,8 +31,7 @@ All robot specific settings live in `.env`:
 
 | Variable | Purpose |
 | --- | --- |
-| `EXTRA_APT_PACKAGES` | Apt packages the descriptions need (build time). |
-| `ROBOT_DESCRIPTIONS_DIR` | Host directory with the description source packages. |
+| `ROBOT_DESCRIPTIONS_IMAGE` | Data-only image with the robot descriptions. |
 | `ROBOT_DESCRIPTION_FILE` | URDF or xacro file. |
 | `ROBOT_DESCRIPTION_SEMANTIC_FILE` | SRDF or xacro file. |
 | `KINEMATICS_PLUGINS_FILE` | Tesseract kinematics plugin config; replaces the one in the SRDF. |
@@ -40,10 +39,30 @@ All robot specific settings live in `.env`:
 | `XACRO_ARGS` | Optional extra xacro arguments (`name:=value ...`). |
 
 File settings accept `package://<package>/<path>` or an absolute path inside the
-container. `ROBOT_DESCRIPTIONS_DIR` is mounted read-only and built with colcon
-each time the planning server container starts; the build output is cached in
-the `robot_descriptions` volume. After switching to a different descriptions
-directory, remove the stale cache with `docker compose down -v`.
+container.
+
+### Robot descriptions
+
+The descriptions are not part of the planning server image. They come from a
+data-only image that the robot's repository builds: an ament prefix in
+`/opt/robot_descriptions` with the description packages, the MoveIt config (for
+the SRDF) and the apt description packages they depend on (e.g. `ur_description`).
+`revised_planning_server` and `robot_rviz` mount it read-only (Docker image
+mount), and `entrypoint.sh` appends it to `AMENT_PREFIX_PATH`, so the packages of
+the planning server image take precedence.
+
+For the UR cell:
+
+```sh
+docker compose --profile descriptions build simple_ur_cell_descriptions   # in simple_ur_cell/docker
+```
+
+To switch robots, build that robot's descriptions image, set
+`ROBOT_DESCRIPTIONS_IMAGE` and the description files in `.env`, and recreate the
+containers with `docker compose up -d --force-recreate`; the planning server image
+is not rebuilt. After rebuilding a descriptions image under the same tag, recreate
+the containers too. The descriptions image may only contain data: the URDF has to
+be the plain description, without ros2_control (no driver packages are needed).
 
 ## Run
 
