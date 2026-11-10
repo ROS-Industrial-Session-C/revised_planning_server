@@ -8,6 +8,10 @@ Tesseract planning interface:
 - `revised_planning_server`: baseline copy of the upstream Tesseract planning
   server from tag `0.35.0`.
 
+The packages contain no robot. The robot (URDF, SRDF, kinematics) is given at
+launch (`simple_planning_server.launch.py`), in Docker by the mounted descriptions
+image of the robot; see [`docker/README.md`](docker/README.md).
+
 Planning clients should depend on the message packages in
 `tesseract_planning_interfaces`, not on these server-side packages.
 

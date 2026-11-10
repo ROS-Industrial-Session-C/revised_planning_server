@@ -1,8 +1,8 @@
 """Start only the revised planning server for a robot given by launch arguments.
 
-Unlike planning_server.launch.py, this launch file starts neither ros2_control
-nor robot_state_publisher, and has no robot specific defaults. File arguments
-accept a package:// URI or a filesystem path.
+This launch file starts neither ros2_control nor robot_state_publisher, and has
+no robot specific defaults. File arguments accept a package:// URI or a
+filesystem path.
 """
 
 import os

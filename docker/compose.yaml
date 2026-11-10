@@ -16,7 +16,7 @@ x-ros-environment: &ros-environment
 
 # The robot descriptions: a data-only image (e.g. simple_ur_cell_descriptions:jazzy) with an ament
 # prefix in /opt/robot_descriptions, mounted read-only. entrypoint.sh appends it to
-# AMENT_PREFIX_PATH.
+# AMENT_PREFIX_PATH and takes the robot settings that are not set here from its robot.env.
 x-robot-descriptions: &volume-robot-descriptions
   type: image
   source: ${ROBOT_DESCRIPTIONS_IMAGE:?set ROBOT_DESCRIPTIONS_IMAGE in .env}
@@ -47,8 +47,9 @@ services:
     hostname: revised_planning_server
     environment:
       <<: *ros-environment
-      ROBOT_DESCRIPTION_FILE: ${ROBOT_DESCRIPTION_FILE:?set ROBOT_DESCRIPTION_FILE in .env}
-      ROBOT_DESCRIPTION_SEMANTIC_FILE: ${ROBOT_DESCRIPTION_SEMANTIC_FILE:?set ROBOT_DESCRIPTION_SEMANTIC_FILE in .env}
+      # Robot settings: empty ones come from robot.env of the descriptions image.
+      ROBOT_DESCRIPTION_FILE: ${ROBOT_DESCRIPTION_FILE:-}
+      ROBOT_DESCRIPTION_SEMANTIC_FILE: ${ROBOT_DESCRIPTION_SEMANTIC_FILE:-}
       KINEMATICS_PLUGINS_FILE: ${KINEMATICS_PLUGINS_FILE:-}
       INITIAL_POSITIONS_FILE: ${INITIAL_POSITIONS_FILE:-}
       XACRO_ARGS: ${XACRO_ARGS:-}
@@ -63,8 +64,8 @@ services:
       - -c
       - >-
         exec ros2 launch revised_planning_server simple_planning_server.launch.py
-        robot_description_file:="$${ROBOT_DESCRIPTION_FILE}"
-        robot_description_semantic_file:="$${ROBOT_DESCRIPTION_SEMANTIC_FILE}"
+        robot_description_file:="$${ROBOT_DESCRIPTION_FILE:?not set, and no robot.env in ROBOT_DESCRIPTIONS_IMAGE}"
+        robot_description_semantic_file:="$${ROBOT_DESCRIPTION_SEMANTIC_FILE:?not set, and no robot.env in ROBOT_DESCRIPTIONS_IMAGE}"
         publish_environment:="$${PUBLISH_ENVIRONMENT}"
         monitor_namespace:="$${MONITOR_NAMESPACE}"
         $${KINEMATICS_PLUGINS_FILE:+kinematics_plugins_file:="$${KINEMATICS_PLUGINS_FILE}"}
@@ -90,7 +91,9 @@ services:
     hostname: revised_planning_server_rviz
     environment:
       <<: *ros-environment
-      RVIZ_CONFIG_FILE: ${RVIZ_CONFIG_FILE:-package://revised_planning_server/config/revised_planning_server_monitor.rviz}
+      # Empty: from robot.env of the descriptions image, else the launch file default
+      # (revised_planning_server_monitor.rviz).
+      RVIZ_CONFIG_FILE: ${RVIZ_CONFIG_FILE:-}
       DISPLAY: ${DISPLAY:?DISPLAY is not set}
       XAUTHORITY: ${XAUTHORITY:?XAUTHORITY is not set}
     volumes:
@@ -107,4 +110,4 @@ services:
       - -c
       - >-
         exec ros2 launch revised_planning_server simple_robot_rviz.launch.py
-        rviz_config_file:="$${RVIZ_CONFIG_FILE}"
+        $${RVIZ_CONFIG_FILE:+rviz_config_file:="$${RVIZ_CONFIG_FILE}"}

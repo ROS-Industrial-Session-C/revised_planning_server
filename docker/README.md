@@ -27,42 +27,42 @@ docker compose --profile base build tesseract_ros2     # also tag the first stag
 
 ## Robot configuration
 
-All robot specific settings live in `.env`:
+The planning server image contains no robot. The robot comes from a data-only
+descriptions image that the robot's repository builds: an ament prefix in
+`/opt/robot_descriptions` with the description packages, the MoveIt config (for
+the SRDF), the apt description packages they depend on (e.g. `ur_description`)
+and `robot.env`, which says how to load the robot. `revised_planning_server` and
+`robot_rviz` mount it read-only (Docker image mount). `entrypoint.sh` appends it
+to `AMENT_PREFIX_PATH`, so the packages of the planning server image take
+precedence, and reads `robot.env`.
+
+Selecting the image selects the robot (`ROBOT_DESCRIPTIONS_IMAGE` in `.env` or the
+shell):
+
+```sh
+docker compose --profile descriptions build   # in simple_ur_cell/docker or dual_fr3_cell/docker
+ROBOT_DESCRIPTIONS_IMAGE=dual_fr3_cell_descriptions:jazzy docker compose up -d --force-recreate revised_planning_server robot_rviz
+```
+
+The planning server image is not rebuilt. After rebuilding a descriptions image
+under the same tag, recreate the containers too. The URDF has to be the plain
+description, without ros2_control (no driver packages are needed).
+
+`robot.env` sets these variables; a value set in `.env` or the shell takes
+precedence, an empty one does not:
 
 | Variable | Purpose |
 | --- | --- |
-| `ROBOT_DESCRIPTIONS_IMAGE` | Data-only image with the robot descriptions. |
 | `ROBOT_DESCRIPTION_FILE` | URDF or xacro file. |
 | `ROBOT_DESCRIPTION_SEMANTIC_FILE` | SRDF or xacro file. |
-| `KINEMATICS_PLUGINS_FILE` | Tesseract kinematics plugin config; replaces the one in the SRDF. |
+| `KINEMATICS_PLUGINS_FILE` | Optional Tesseract kinematics plugin config; replaces the one in the SRDF. |
 | `INITIAL_POSITIONS_FILE` | Optional, passed to xacro as `initial_positions_file:=`. |
 | `XACRO_ARGS` | Optional extra xacro arguments (`name:=value ...`). |
+| `RVIZ_CONFIG_FILE` | Optional `robot_rviz` config; default `revised_planning_server_monitor.rviz`. |
 
 File settings accept `package://<package>/<path>` or an absolute path inside the
-container.
-
-### Robot descriptions
-
-The descriptions are not part of the planning server image. They come from a
-data-only image that the robot's repository builds: an ament prefix in
-`/opt/robot_descriptions` with the description packages, the MoveIt config (for
-the SRDF) and the apt description packages they depend on (e.g. `ur_description`).
-`revised_planning_server` and `robot_rviz` mount it read-only (Docker image
-mount), and `entrypoint.sh` appends it to `AMENT_PREFIX_PATH`, so the packages of
-the planning server image take precedence.
-
-For the UR cell:
-
-```sh
-docker compose --profile descriptions build simple_ur_cell_descriptions   # in simple_ur_cell/docker
-```
-
-To switch robots, build that robot's descriptions image, set
-`ROBOT_DESCRIPTIONS_IMAGE` and the description files in `.env`, and recreate the
-containers with `docker compose up -d --force-recreate`; the planning server image
-is not rebuilt. After rebuilding a descriptions image under the same tag, recreate
-the containers too. The descriptions image may only contain data: the URDF has to
-be the plain description, without ros2_control (no driver packages are needed).
+container. `robot.env` holds `KEY=value` lines; only these keys are read, the
+file is not sourced.
 
 ## Run
 
@@ -81,11 +81,14 @@ docker compose up -d robot_rviz
 ```
 
 The controller manager and `robot_state_publisher` are not part of this setup.
-For the UR cell, start the mock hardware from `simple_ur_cell/docker` first:
+Start the robot (mock or real) on the same `ROS_DOMAIN_ID` first, so the
+environment follows its `/joint_states`, e.g. for the UR cell:
 
 ```sh
 docker compose up -d simple_ur_cell_mock   # in simple_ur_cell/docker
 ```
+
+Only one robot's controller manager may run on that domain at a time.
 
 After a network change (WiFi, VPN, suspend) recreate the containers with
 `docker compose up -d --force-recreate`, since DDS keeps the address it
