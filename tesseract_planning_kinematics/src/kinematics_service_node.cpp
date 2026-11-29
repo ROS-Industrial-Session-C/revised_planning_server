@@ -17,6 +17,7 @@
 #include <tesseract_monitoring/environment_monitor.h>
 #include <tesseract_msgs/msg/environment_state.hpp>
 
+#include <tesseract_planning_kinematics_msgs/srv/check_trajectory.hpp>
 #include <tesseract_planning_kinematics_msgs/srv/compute_fk.hpp>
 #include <tesseract_planning_kinematics_msgs/srv/compute_ik.hpp>
 #include <tesseract_planning_kinematics_msgs/srv/get_kinematics_info.hpp>
@@ -70,6 +71,8 @@ public:
     ik_service_ = create_service<msgs::srv::ComputeIK>("~/compute_ik", std::bind(&KinematicsServiceNode::onIK, this, _1, _2));
     visuals_service_ = create_service<msgs::srv::GetLinkVisuals>(
         "~/get_link_visuals", std::bind(&KinematicsServiceNode::onVisuals, this, _1, _2));
+    check_service_ = create_service<msgs::srv::CheckTrajectory>(
+        "~/check_trajectory", std::bind(&KinematicsServiceNode::onCheckTrajectory, this, _1, _2));
     profiles_service_ = create_service<msgs::srv::ResolveProfiles>(
         "~/resolve_profiles", std::bind(&KinematicsServiceNode::onResolveProfiles, this, _1, _2));
 
@@ -257,6 +260,60 @@ private:
     });
   }
 
+  void onCheckTrajectory(msgs::srv::CheckTrajectory::Request::SharedPtr req,
+                         msgs::srv::CheckTrajectory::Response::SharedPtr res) const
+  {
+    constexpr std::size_t DEFAULT_MAX_CONTACTS = 200;
+    guarded(*res, [&](const KinematicsCore& kinematics) {
+      {
+        std::scoped_lock lock(mutex_);
+        res->environment_id = env_->getName();
+        res->revision = static_cast<uint64_t>(env_->getRevision());
+      }
+      const std::size_t joints = req->joint_names.size();
+      if (joints == 0 || req->positions.size() % joints != 0)
+        throw std::invalid_argument("positions must hold whole states of the named joints");
+      const auto states = static_cast<Eigen::Index>(req->positions.size() / joints);
+      Eigen::MatrixXd trajectory(states, static_cast<Eigen::Index>(joints));
+      for (Eigen::Index row = 0; row < states; ++row)
+        for (Eigen::Index column = 0; column < trajectory.cols(); ++column)
+          trajectory(row, column) = req->positions[static_cast<std::size_t>(row * trajectory.cols() + column)];
+
+      tesseract::collision::ContactManagerConfig manager_config;
+      tesseract::collision::CollisionCheckConfig check_config;
+      contactCheckSettings(req->profile, manager_config, check_config);
+      const auto check =
+          kinematics.checkTrajectory(req->group,
+                                     req->joint_names,
+                                     trajectory,
+                                     manager_config,
+                                     check_config,
+                                     req->max_contacts == 0 ? DEFAULT_MAX_CONTACTS : req->max_contacts);
+      res->summary = check.summary;
+      res->total_contacts = static_cast<uint32_t>(check.total_contacts);
+      for (const auto& contact : check.contacts)
+      {
+        msgs::msg::TrajectoryContact msg;
+        msg.step = static_cast<uint32_t>(std::max(contact.step, 0));
+        msg.substep = static_cast<uint32_t>(std::max(contact.substep, 0));
+        msg.substeps = static_cast<uint32_t>(std::max(contact.substeps, 0));
+        msg.state0 = toVector(contact.state0);
+        msg.state1 = toVector(contact.state1);
+        for (std::size_t i = 0; i < 2; ++i)
+        {
+          msg.link_names[i] = contact.link_names[i];
+          msg.nearest_points[i] = tf2::toMsg(contact.nearest_points[i]);
+          msg.cc_time[i] = contact.cc_time[i];
+        }
+        msg.distance = contact.distance;
+        msg.normal.x = contact.normal.x();
+        msg.normal.y = contact.normal.y();
+        msg.normal.z = contact.normal.z();
+        res->contacts.push_back(msg);
+      }
+    });
+  }
+
   void onResolveProfiles(msgs::srv::ResolveProfiles::Request::SharedPtr req,
                          msgs::srv::ResolveProfiles::Response::SharedPtr res) const
   {
@@ -283,6 +340,7 @@ private:
   rclcpp::Service<msgs::srv::ComputeIK>::SharedPtr ik_service_;
   rclcpp::Service<msgs::srv::GetLinkVisuals>::SharedPtr visuals_service_;
   rclcpp::Service<msgs::srv::ResolveProfiles>::SharedPtr profiles_service_;
+  rclcpp::Service<msgs::srv::CheckTrajectory>::SharedPtr check_service_;
   rclcpp::Subscription<tesseract_msgs::msg::EnvironmentState>::SharedPtr environment_subscription_;
 };
 

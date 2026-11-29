@@ -3,10 +3,13 @@
 #pragma once
 
 #include <Eigen/Geometry>
+#include <array>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+
+#include <tesseract/collision/types.h>
 
 namespace tesseract::environment
 {
@@ -92,6 +95,28 @@ struct IKResult
   int closest_to_seed{ -1 };  // within limits, by joint-space distance; -1 = none
 };
 
+/** @brief One contact of a trajectory check, with where along the trajectory it was found. */
+struct TrajectoryContact
+{
+  int step{ 0 };
+  int substep{ 0 };
+  int substeps{ 0 };
+  Eigen::VectorXd state0;  // in the order of the checked joint names
+  Eigen::VectorXd state1;
+  std::array<std::string, 2> link_names;
+  double distance{ 0.0 };
+  std::array<Eigen::Vector3d, 2> nearest_points;
+  Eigen::Vector3d normal{ Eigen::Vector3d::Zero() };
+  std::array<double, 2> cc_time{ -1.0, -1.0 };
+};
+
+struct TrajectoryCheck
+{
+  std::string summary;                      // Tesseract's condensedSummary()
+  std::size_t total_contacts{ 0 };          // all that Tesseract reported
+  std::vector<TrajectoryContact> contacts;  // the closest max_contacts, in trajectory order
+};
+
 struct LinkVisualInfo
 {
   enum class Type
@@ -129,6 +154,19 @@ public:
   IKResult ik(const IKRequest& request) const;
 
   std::vector<LinkVisualInfo> visuals(const std::vector<std::string>& link_names) const;
+
+  /**
+   * @brief tesseract::environment::checkTrajectory with the group's active links, a discrete or a
+   * continuous contact manager as the config's type asks, set up as DiscreteContactCheckTask does.
+   * @param joint_names the group's joints, in the column order of trajectory
+   * @param trajectory one state per row
+   */
+  TrajectoryCheck checkTrajectory(const std::string& group,
+                                  const std::vector<std::string>& joint_names,
+                                  const Eigen::MatrixXd& trajectory,
+                                  const tesseract::collision::ContactManagerConfig& manager_config,
+                                  const tesseract::collision::CollisionCheckConfig& check_config,
+                                  std::size_t max_contacts) const;
 
 private:
   std::shared_ptr<const tesseract::environment::Environment> env_;

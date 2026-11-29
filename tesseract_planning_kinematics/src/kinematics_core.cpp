@@ -5,10 +5,12 @@
 #include <set>
 #include <stdexcept>
 
+#include <tesseract/collision/continuous_contact_manager.h>
 #include <tesseract/collision/discrete_contact_manager.h>
 #include <tesseract/common/kinematic_limits.h>
 #include <tesseract/common/resource_locator.h>
 #include <tesseract/environment/environment.h>
+#include <tesseract/environment/utils.h>
 #include <tesseract/geometry/geometries.h>
 #include <tesseract/kinematics/joint_group.h>
 #include <tesseract/kinematics/kinematic_group.h>
@@ -17,6 +19,7 @@
 #include <tesseract/scene_graph/link.h>
 #include <tesseract/scene_graph/scene_state.h>
 #include <tesseract/srdf/kinematics_information.h>
+#include <tesseract/state_solver/state_solver.h>
 
 namespace tesseract_planning_kinematics
 {
@@ -406,6 +409,99 @@ std::vector<LinkVisualInfo> KinematicsCore::visuals(const std::vector<std::strin
     }
   }
   return out;
+}
+
+TrajectoryCheck KinematicsCore::checkTrajectory(const std::string& group,
+                                                const std::vector<std::string>& joint_names,
+                                                const Eigen::MatrixXd& trajectory,
+                                                const tesseract::collision::ContactManagerConfig& manager_config,
+                                                const tesseract::collision::CollisionCheckConfig& check_config,
+                                                std::size_t max_contacts) const
+{
+  using tesseract::collision::CollisionEvaluatorType;
+  const auto joint_group = jointGroup(*env_, group);
+  const auto group_joints = joint_group->getJointNames();
+  if (std::set<std::string>(joint_names.begin(), joint_names.end()) !=
+          std::set<std::string>(group_joints.begin(), group_joints.end()) ||
+      joint_names.size() != group_joints.size())
+    throw std::invalid_argument("joint_names must be the joints of group '" + group + "'");
+  if (trajectory.rows() == 0 || trajectory.cols() != static_cast<Eigen::Index>(joint_names.size()))
+    throw std::invalid_argument("the trajectory needs one column per joint and at least one state");
+  if (!trajectory.allFinite())
+    throw std::invalid_argument("the trajectory has a value that is not a number");
+
+  const tesseract::common::TrajArray states = trajectory.array();
+  const auto state_solver = env_->getStateSolver();
+  const auto active_links = joint_group->getActiveLinkNames();
+  std::vector<tesseract::collision::ContactResultMap> maps;
+  tesseract::collision::ContactTrajectoryResults results;
+  if (check_config.type == CollisionEvaluatorType::DISCRETE ||
+      check_config.type == CollisionEvaluatorType::LVS_DISCRETE)
+  {
+    auto manager = env_->getDiscreteContactManager();
+    if (!manager)
+      throw std::runtime_error("the environment has no discrete contact manager");
+    manager->setActiveCollisionObjects(active_links);
+    manager->applyContactManagerConfig(manager_config);
+    results = tesseract::environment::checkTrajectory(maps, *manager, *state_solver, joint_names, states, check_config);
+  }
+  else if (check_config.type == CollisionEvaluatorType::CONTINUOUS ||
+           check_config.type == CollisionEvaluatorType::LVS_CONTINUOUS)
+  {
+    if (trajectory.rows() < 2)
+      throw std::invalid_argument("a continuous check needs at least two states");
+    auto manager = env_->getContinuousContactManager();
+    if (!manager)
+      throw std::runtime_error("the environment has no continuous contact manager");
+    manager->setActiveCollisionObjects(active_links);
+    manager->applyContactManagerConfig(manager_config);
+    results = tesseract::environment::checkTrajectory(maps, *manager, *state_solver, joint_names, states, check_config);
+  }
+  else
+  {
+    throw std::invalid_argument("the check type is NONE");
+  }
+
+  TrajectoryCheck check;
+  check.summary = results.condensedSummary().str();
+  for (const auto& step : results.steps)
+  {
+    for (const auto& substep : step.substeps)
+    {
+      for (const auto& [pair, contacts] : substep.contacts)
+      {
+        static_cast<void>(pair);
+        for (const auto& contact : contacts)
+        {
+          TrajectoryContact out;
+          out.step = step.step;
+          out.substep = substep.substep;
+          out.substeps = step.total_substeps;
+          out.state0 = substep.state0;
+          out.state1 = substep.state1;
+          out.link_names = contact.link_names;
+          out.distance = contact.distance;
+          out.nearest_points = contact.nearest_points;
+          out.normal = contact.normal;
+          out.cc_time = contact.cc_time;
+          check.contacts.push_back(std::move(out));
+        }
+      }
+    }
+  }
+  check.total_contacts = check.contacts.size();
+  const auto in_order = [](const TrajectoryContact& a, const TrajectoryContact& b) {
+    return std::make_pair(a.step, a.substep) < std::make_pair(b.step, b.substep);
+  };
+  if (check.contacts.size() > max_contacts)
+  {
+    std::stable_sort(check.contacts.begin(),
+                     check.contacts.end(),
+                     [](const TrajectoryContact& a, const TrajectoryContact& b) { return a.distance < b.distance; });
+    check.contacts.resize(max_contacts);
+  }
+  std::stable_sort(check.contacts.begin(), check.contacts.end(), in_order);
+  return check;
 }
 
 }  // namespace tesseract_planning_kinematics

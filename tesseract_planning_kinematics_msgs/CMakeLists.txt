@@ -12,11 +12,13 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/KinematicGroupInfo.msg"
   "msg/IKSolution.msg"
   "msg/LinkVisual.msg"
+  "msg/TrajectoryContact.msg"
   "srv/GetKinematicsInfo.srv"
   "srv/ComputeFK.srv"
   "srv/ComputeIK.srv"
   "srv/GetLinkVisuals.srv"
   "srv/ResolveProfiles.srv"
+  "srv/CheckTrajectory.srv"
   DEPENDENCIES geometry_msgs tesseract_planning_profile_msgs
 )
 

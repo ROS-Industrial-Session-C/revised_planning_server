@@ -190,6 +190,83 @@ TEST_F(KinematicsCoreTest, CollisionReportSeesTheTable)
   }
 }
 
+namespace
+{
+std::vector<std::string> armJoints()
+{
+  return { "shoulder_pan_joint", "shoulder_lift_joint", "elbow_joint",
+           "wrist_1_joint",      "wrist_2_joint",       "wrist_3_joint" };
+}
+
+/** @brief From ready, the tool turns down into the table and out again on the other side. */
+Eigen::MatrixXd throughTheTable()
+{
+  Eigen::MatrixXd trajectory(3, 6);
+  trajectory.row(0) = ready();
+  trajectory.row(1) = ready();
+  trajectory(1, 1) = -0.35;  // shoulder lift: the arm leans down, the tool goes below the table
+  trajectory.row(2) = ready();
+  return trajectory;
+}
+
+tesseract::collision::CollisionCheckConfig checkConfig(tesseract::collision::CollisionEvaluatorType type)
+{
+  tesseract::collision::CollisionCheckConfig config;
+  config.type = type;
+  config.longest_valid_segment_length = 0.05;
+  config.exit_condition = tesseract::collision::CollisionCheckExitType::ALL;
+  return config;
+}
+}  // namespace
+
+TEST_F(KinematicsCoreTest, TrajectoryCheckReportsContactsWithTheirStates)
+{
+  using tesseract::collision::CollisionEvaluatorType;
+  const auto names = armJoints();
+  tesseract::collision::ContactManagerConfig margins;
+  margins.default_margin = 0.0;
+
+  // The ends are free: a check of those states alone finds nothing between them.
+  Eigen::MatrixXd ends(2, 6);
+  ends.row(0) = ready();
+  ends.row(1) = ready();
+  const auto free = core_->checkTrajectory(
+      GROUP, names, ends, margins, checkConfig(CollisionEvaluatorType::DISCRETE), 50);
+  EXPECT_EQ(free.total_contacts, 0U);
+
+  for (const auto type : { CollisionEvaluatorType::DISCRETE,
+                           CollisionEvaluatorType::LVS_DISCRETE,
+                           CollisionEvaluatorType::CONTINUOUS,
+                           CollisionEvaluatorType::LVS_CONTINUOUS })
+  {
+    const auto check = core_->checkTrajectory(GROUP, names, throughTheTable(), margins, checkConfig(type), 50);
+    ASSERT_FALSE(check.contacts.empty()) << static_cast<int>(type);
+    EXPECT_GE(check.total_contacts, check.contacts.size());
+    EXPECT_LE(check.contacts.size(), 50U);
+    EXPECT_FALSE(check.summary.empty());
+    for (const auto& contact : check.contacts)
+    {
+      EXPECT_LE(contact.distance, 0.0);
+      EXPECT_EQ(contact.state0.size(), 6);
+      EXPECT_EQ(contact.state1.size(), 6);
+      EXPECT_FALSE(contact.link_names[0].empty());
+    }
+  }
+}
+
+TEST_F(KinematicsCoreTest, TrajectoryCheckRefusesBadInput)
+{
+  using tesseract::collision::CollisionEvaluatorType;
+  const auto names = armJoints();
+  const auto config = checkConfig(CollisionEvaluatorType::CONTINUOUS);
+  EXPECT_THROW(core_->checkTrajectory(GROUP, { "a" }, throughTheTable(), {}, config, 10), std::invalid_argument);
+  EXPECT_THROW(core_->checkTrajectory(GROUP, names, throughTheTable().topRows(1), {}, config, 10),
+               std::invalid_argument);
+  EXPECT_THROW(core_->checkTrajectory(
+                   GROUP, names, throughTheTable(), {}, checkConfig(CollisionEvaluatorType::NONE), 10),
+               std::invalid_argument);
+}
+
 TEST_F(KinematicsCoreTest, LinkPosesAndVisualsCoverTheMovingLinks)
 {
   const auto fk = core_->fk(GROUP, {}, ready(), {}, false, 0.0, true);

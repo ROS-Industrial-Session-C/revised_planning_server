@@ -1,5 +1,7 @@
 #pragma once
 
+#include <tesseract/collision/types.h>
+#include <tesseract_planning_profile_msgs/msg/contact_check_profile.hpp>
 #include <tesseract_planning_profile_msgs/msg/profile_dictionary.hpp>
 
 namespace tesseract_planning_kinematics
@@ -15,4 +17,9 @@ namespace tesseract_planning_kinematics
  */
 tesseract_planning_profile_msgs::msg::ProfileDictionary
 resolveProfiles(const tesseract_planning_profile_msgs::msg::ProfileDictionary& profiles);
+
+/** @brief The two settings of a ContactCheckProfile message, by the server's converter. */
+void contactCheckSettings(const tesseract_planning_profile_msgs::msg::ContactCheckProfile& profile,
+                          tesseract::collision::ContactManagerConfig& manager_config,
+                          tesseract::collision::CollisionCheckConfig& check_config);
 }  // namespace tesseract_planning_kinematics
