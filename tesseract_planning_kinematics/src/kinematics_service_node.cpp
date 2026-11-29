@@ -265,11 +265,6 @@ private:
   {
     constexpr std::size_t DEFAULT_MAX_CONTACTS = 200;
     guarded(*res, [&](const KinematicsCore& kinematics) {
-      {
-        std::scoped_lock lock(mutex_);
-        res->environment_id = env_->getName();
-        res->revision = static_cast<uint64_t>(env_->getRevision());
-      }
       const std::size_t joints = req->joint_names.size();
       if (joints == 0 || req->positions.size() % joints != 0)
         throw std::invalid_argument("positions must hold whole states of the named joints");
@@ -289,6 +284,8 @@ private:
                                      manager_config,
                                      check_config,
                                      req->max_contacts == 0 ? DEFAULT_MAX_CONTACTS : req->max_contacts);
+      res->environment_id = check.environment_id;
+      res->revision = static_cast<uint64_t>(check.revision);
       res->summary = check.summary;
       res->total_contacts = static_cast<uint32_t>(check.total_contacts);
       for (const auto& contact : check.contacts)

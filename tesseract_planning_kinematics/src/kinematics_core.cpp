@@ -1,6 +1,7 @@
 #include "tesseract_planning_kinematics/kinematics_core.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <set>
 #include <stdexcept>
@@ -419,7 +420,10 @@ TrajectoryCheck KinematicsCore::checkTrajectory(const std::string& group,
                                                 std::size_t max_contacts) const
 {
   using tesseract::collision::CollisionEvaluatorType;
-  const auto joint_group = jointGroup(*env_, group);
+  // One copy for the whole check: the environment follows the planning server meanwhile, and
+  // the revision reported has to be the one that was checked.
+  const std::shared_ptr<const tesseract::environment::Environment> env = env_->clone();
+  const auto joint_group = jointGroup(*env, group);
   const auto group_joints = joint_group->getJointNames();
   if (std::set<std::string>(joint_names.begin(), joint_names.end()) !=
           std::set<std::string>(group_joints.begin(), group_joints.end()) ||
@@ -430,15 +434,31 @@ TrajectoryCheck KinematicsCore::checkTrajectory(const std::string& group,
   if (!trajectory.allFinite())
     throw std::invalid_argument("the trajectory has a value that is not a number");
 
+  // A tiny segment length would otherwise keep the service busy and fill the memory.
+  double checked = static_cast<double>(trajectory.rows());
+  if (check_config.type == CollisionEvaluatorType::LVS_DISCRETE ||
+      check_config.type == CollisionEvaluatorType::LVS_CONTINUOUS)
+  {
+    const double length = check_config.longest_valid_segment_length;
+    if (!(length > 0.0))
+      throw std::invalid_argument("longest_valid_segment_length must be positive");
+    for (Eigen::Index row = 1; row < trajectory.rows(); ++row)
+      checked += std::ceil((trajectory.row(row) - trajectory.row(row - 1)).norm() / length);
+  }
+  if (!(checked <= MAX_CHECKED_STATES))
+    throw std::invalid_argument("the check would look at more than " +
+                                std::to_string(static_cast<long>(MAX_CHECKED_STATES)) +
+                                " states: use a longer longest_valid_segment_length");
+
   const tesseract::common::TrajArray states = trajectory.array();
-  const auto state_solver = env_->getStateSolver();
+  const auto state_solver = env->getStateSolver();
   const auto active_links = joint_group->getActiveLinkNames();
   std::vector<tesseract::collision::ContactResultMap> maps;
   tesseract::collision::ContactTrajectoryResults results;
   if (check_config.type == CollisionEvaluatorType::DISCRETE ||
       check_config.type == CollisionEvaluatorType::LVS_DISCRETE)
   {
-    auto manager = env_->getDiscreteContactManager();
+    auto manager = env->getDiscreteContactManager();
     if (!manager)
       throw std::runtime_error("the environment has no discrete contact manager");
     manager->setActiveCollisionObjects(active_links);
@@ -450,7 +470,7 @@ TrajectoryCheck KinematicsCore::checkTrajectory(const std::string& group,
   {
     if (trajectory.rows() < 2)
       throw std::invalid_argument("a continuous check needs at least two states");
-    auto manager = env_->getContinuousContactManager();
+    auto manager = env->getContinuousContactManager();
     if (!manager)
       throw std::runtime_error("the environment has no continuous contact manager");
     manager->setActiveCollisionObjects(active_links);
@@ -463,6 +483,8 @@ TrajectoryCheck KinematicsCore::checkTrajectory(const std::string& group,
   }
 
   TrajectoryCheck check;
+  check.environment_id = env->getName();
+  check.revision = env->getRevision();
   check.summary = results.condensedSummary().str();
   for (const auto& step : results.steps)
   {

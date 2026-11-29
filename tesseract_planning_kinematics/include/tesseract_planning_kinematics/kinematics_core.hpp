@@ -110,8 +110,13 @@ struct TrajectoryContact
   std::array<double, 2> cc_time{ -1.0, -1.0 };
 };
 
+/** @brief The most states one check may look at (the LVS types add states between those given). */
+constexpr double MAX_CHECKED_STATES = 100000;
+
 struct TrajectoryCheck
 {
+  std::string environment_id;  // of the copy that was checked
+  int revision{ 0 };
   std::string summary;                      // Tesseract's condensedSummary()
   std::size_t total_contacts{ 0 };          // all that Tesseract reported
   std::vector<TrajectoryContact> contacts;  // the closest max_contacts, in trajectory order

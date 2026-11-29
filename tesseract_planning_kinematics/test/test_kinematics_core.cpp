@@ -242,6 +242,8 @@ TEST_F(KinematicsCoreTest, TrajectoryCheckReportsContactsWithTheirStates)
     const auto check = core_->checkTrajectory(GROUP, names, throughTheTable(), margins, checkConfig(type), 50);
     ASSERT_FALSE(check.contacts.empty()) << static_cast<int>(type);
     EXPECT_GE(check.total_contacts, check.contacts.size());
+    EXPECT_EQ(check.revision, env_->getRevision());
+    EXPECT_EQ(check.environment_id, env_->getName());
     EXPECT_LE(check.contacts.size(), 50U);
     EXPECT_FALSE(check.summary.empty());
     for (const auto& contact : check.contacts)
@@ -259,6 +261,9 @@ TEST_F(KinematicsCoreTest, TrajectoryCheckRefusesBadInput)
   using tesseract::collision::CollisionEvaluatorType;
   const auto names = armJoints();
   const auto config = checkConfig(CollisionEvaluatorType::CONTINUOUS);
+  auto too_fine = checkConfig(CollisionEvaluatorType::LVS_DISCRETE);
+  too_fine.longest_valid_segment_length = 1e-9;
+  EXPECT_THROW(core_->checkTrajectory(GROUP, names, throughTheTable(), {}, too_fine, 10), std::invalid_argument);
   EXPECT_THROW(core_->checkTrajectory(GROUP, { "a" }, throughTheTable(), {}, config, 10), std::invalid_argument);
   EXPECT_THROW(core_->checkTrajectory(GROUP, names, throughTheTable().topRows(1), {}, config, 10),
                std::invalid_argument);
