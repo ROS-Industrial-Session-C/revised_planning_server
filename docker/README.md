@@ -10,12 +10,7 @@ ros2_control and robot_state_publisher are not started here.
 - `tesseract_ros2` → `tesseract_ros2:jazzy-0.35`: the upstream
   `ghcr.io/tesseract-robotics/tesseract_ros2:jazzy-0.35` image plus the packages
   in `dependencies.repos` (typed planning interfaces and the patched
-  `tesseract_rosutils`). The installed `task_composer_plugins.yaml` is replaced
-  by the one of `tesseract_planning` in `dependencies.repos` (0.35.0 plus
-  `FreespaceNPCPipeline` and `CartesianNPCPipeline`, which have no final contact
-  check). Nothing else of that repository is built. After pushing to that branch,
-  rebuild with `docker compose build --no-cache`, since the cached clone is
-  reused otherwise.
+  `tesseract_rosutils`).
 - `tesseract_ros2_moveit_simple_planning_server` →
   `tesseract_ros2_moveit_simple_planning_server:jazzy-0.35`: builds
   `revised_planning_server` and `tesseract_planning_conversions` from this
@@ -29,6 +24,16 @@ export CURRENT_UID="$(id -u):$(id -g)"
 docker compose build                                   # final image
 docker compose --profile base build tesseract_ros2     # also tag the first stage
 ```
+
+## Task composer pipelines
+
+The server loads
+[`task_composer_plugins.yaml`](../revised_planning_server/config/task_composer_plugins.yaml)
+of this package (launch argument `task_composer_config`). It is a copy of the
+`tesseract_planning` 0.35.0 file with two more pipelines,
+`FreespaceNPCPipeline` and `CartesianNPCPipeline`, which have no final contact
+check. Rebuild the image after changing it. Compare it with the upstream file
+when the Tesseract version changes.
 
 ## Robot configuration
 

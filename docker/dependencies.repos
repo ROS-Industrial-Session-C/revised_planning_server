@@ -1,9 +1,4 @@
 repositories:
-  # Only its task_composer_plugins.yaml is used (see Dockerfile).
-  tesseract_planning:
-    type: git
-    url: git@github.com:ISW-IPA-Collaboration/tesseract_planning.git
-    version: feature/npc-pipelines
   tesseract_planning_interfaces:
     type: git
     url: git@github.com:ISW-IPA-Collaboration/tesseract_planning_interfaces.git
