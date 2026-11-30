@@ -5,6 +5,8 @@ ARG BASE_IMAGE=ghcr.io/tesseract-robotics/tesseract_ros2:jazzy-0.35
 
 # Upstream Tesseract image plus the dependencies shared by the planning server
 # packages: the typed planning interfaces and the patched tesseract_rosutils.
+# tesseract_planning is not built: its task composer config (0.35.0 plus the
+# extra pipelines) replaces the installed one.
 FROM ${BASE_IMAGE} AS tesseract_ros2
 
 ARG ROS_DISTRO=jazzy
@@ -63,6 +65,9 @@ RUN --mount=type=ssh \
           tesseract_planning_interfaces \
         --allow-overriding tesseract_rosutils \
         --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+    && install -m 644 \
+        src/tesseract_planning/task_composer/config/task_composer_plugins.yaml \
+        /opt/tesseract_planning/install/tesseract_planning/share/tesseract_planning/task_composer/config/task_composer_plugins.yaml \
     && rm -rf build log src
 
 USER tesseract
